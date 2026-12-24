@@ -32,11 +32,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<Q
   return (
     <>
       <PageHead title={s.view ? VIEWS[s.view] ?? "Orders" : "Orders"}>{(["xlsx", "csv", "pdf"] as const).map((x) => <FileLink key={x} className="btn-plain" href={`/admin/reports/download?report=orders&format=${x}${span}`}>{x.toUpperCase()}</FileLink>)}</PageHead>
-      <form className="panel mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
-        <input className="field" name="q" defaultValue={s.q} placeholder="Order, name, email or phone" aria-label="Search orders" />
+      <form className="panel mb-4 grid grid-cols-2 gap-2.5 p-3 sm:gap-3 sm:p-4 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
+        <input className="field max-lg:col-span-2" name="q" defaultValue={s.q} placeholder="Order, name, email or phone" aria-label="Search orders" />
         <select className="field" name="status" defaultValue={s.status} aria-label="Status">{STATUSES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
         <select className="field" name="payment" defaultValue={s.payment} aria-label="Payment"><option value="">Any payment</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="partially_refunded">Partly refunded</option><option value="refunded">Refunded</option></select>
-        <input className="field" type="date" name="from" defaultValue={s.from} aria-label="From date" /><input className="field" type="date" name="to" defaultValue={s.to} aria-label="To date" /><button className="btn-main">Search</button>
+        <input className="field" type="date" name="from" defaultValue={s.from} aria-label="From date" /><input className="field" type="date" name="to" defaultValue={s.to} aria-label="To date" /><button className="btn-main max-lg:col-span-2">Search</button>
       </form>
       {data.length ? (
         <BulkBar>

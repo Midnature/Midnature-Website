@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "@/components/link";
 import { useState } from "react";
+import { CartSuggestions } from "@/components/cart-suggestions";
 import { Quantity } from "@/components/product-detail";
 import { cartActions, useQuote, type CartItem } from "@/lib/cart";
 import { rupees } from "@/lib/format";
@@ -44,12 +45,12 @@ export function CartLines({ q, cart }: { q: Quote; cart: { items: CartItem[] } }
           const problem = q.problems.find((p) => p.variant_id === l.variant_id);
           if (!item) return null;
           return (
-            <li key={l.variant_id} className="flex gap-4 py-5">
-              <div className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-sand">{l.image_url && <Image src={l.image_url} alt="" fill sizes="96px" className="object-cover" />}</div>
+            <li key={l.variant_id} className="flex gap-3.5 py-4 sm:gap-4 sm:py-5">
+              <div className="relative size-20 sm:size-24 shrink-0 overflow-hidden rounded-xl bg-sand">{l.image_url && <Image src={l.image_url} alt="" fill sizes="96px" className="object-cover" />}</div>
               <div className="min-w-0 flex-1">
                 <div className="flex justify-between gap-3"><Link href={`/products/${l.slug}`} className="display leading-snug hover:underline">{l.name}</Link><p className="font-semibold tabular-nums">{rupees(l.unit * item.quantity)}</p></div>
                 <p className="text-sm text-muted">{l.label}{l.mrp > l.unit && <>, <s>{rupees(l.mrp)}</s> {rupees(l.unit)}</>}</p>
-                <div className="mt-3 flex items-center gap-4"><Quantity value={item.quantity} max={problem ? Math.max(problem.available, 1) : 20} onChange={(n) => cartActions.setQuantity(l.variant_id, n)} name={l.name} /><button className="link text-sm" onClick={() => cartActions.setQuantity(l.variant_id, 0)}>Remove<span className="sr-only"> {l.name}</span></button></div>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1"><Quantity value={item.quantity} max={problem ? Math.max(problem.available, 1) : 20} onChange={(n) => cartActions.setQuantity(l.variant_id, n)} name={l.name} /><button className="link min-h-9 text-sm" onClick={() => cartActions.setQuantity(l.variant_id, 0)}>Remove<span className="sr-only"> {l.name}</span></button></div>
                 {problem && <p role="alert" className="mt-2 text-sm text-bad">{problem.message}</p>}
               </div>
             </li>
@@ -61,12 +62,12 @@ export function CartLines({ q, cart }: { q: Quote; cart: { items: CartItem[] } }
 }
 
 export function CartView() {
-  const { cart, quote: q, error } = useQuote();
+  const { cart, quote: q, suggestions, error } = useQuote({ suggest: true });
   if (!cart.items.length) return <div className="card border-dashed py-20 text-center"><p className="text-muted">Your cart is empty.</p><Link href="/shop" className="pill-green mt-5">Shop the harvest</Link></div>;
   if (!q) return <p role={error ? "alert" : undefined} className={`py-16 ${error ? "text-bad" : "text-muted"}`}>{error ?? "Loading your cart…"}</p>;
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
-      <div className="card px-5 sm:px-7"><CartLines q={q} cart={cart} /></div>
+      <div className="min-w-0 space-y-6"><div className="card px-4 sm:px-7"><CartLines q={q} cart={cart} /></div><CartSuggestions items={suggestions} cart={cart} className="card p-4 sm:p-7" /></div>
       <aside className="card space-y-6 border-gold/50 p-6 lg:sticky lg:top-32">
         <CouponBox q={q} />
         {!!q.free_shipping_over && q.shipping > 0 && q.free_shipping_over > q.subtotal - q.discount && <p className="text-sm">Add {rupees(q.free_shipping_over - (q.subtotal - q.discount))} more for free delivery.</p>}

@@ -7,7 +7,7 @@ import { getChatIntro, getStore } from "@/lib/catalog";
 import { rupees } from "@/lib/format";
 
 
-// Always drawn from live data. worker/index.ts keeps each finished page for a minute.
+// Always drawn from live data. worker/index.ts keeps finished public pages for five minutes, and clears them when stock or the catalogue changes.
 export const dynamic = "force-dynamic";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {

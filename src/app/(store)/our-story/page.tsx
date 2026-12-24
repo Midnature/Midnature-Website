@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "Our story", description: "Why MIDNAT
 export default function OurStory() {
   return (
     <>
-      <div className="relative isolate flex min-h-[60svh] items-end overflow-hidden"><Image src="/images/jarfield.jpg" alt="Three MIDNATURE honey jars on a wooden table in front of a golden field at sunrise" fill preload sizes="100vw" className="-z-20 object-cover object-[70%_50%]" /><div className="absolute inset-0 -z-10 bg-linear-to-t from-brand-dark/85 via-brand-dark/20 to-transparent" />
-        <div className="wrap py-14 text-white"><h1 className="max-w-3xl font-serif text-4xl leading-tight font-bold sm:text-6xl">Honey should taste of somewhere</h1></div></div>
-      <div className="relative overflow-hidden bg-white py-16 lg:py-24"><Mandala className="-top-24 -right-32 w-96 text-gold/25" />
-        <div className="wrap relative grid gap-14 lg:grid-cols-[1fr_1.2fr]">
+      <div className="relative isolate flex min-h-[60svh] phone:min-h-[45svh] items-end overflow-hidden"><Image src="/images/jarfield.jpg" alt="Three MIDNATURE honey jars on a wooden table in front of a golden field at sunrise" fill preload sizes="100vw" className="-z-20 object-cover object-[70%_50%]" /><div className="absolute inset-0 -z-10 bg-linear-to-t from-brand-dark/85 via-brand-dark/20 to-transparent" />
+        <div className="wrap py-9 sm:py-14 text-white"><h1 className="max-w-3xl font-serif text-3xl leading-tight font-bold sm:text-6xl">Honey should taste of somewhere</h1></div></div>
+      <div className="relative overflow-hidden bg-white py-11 sm:py-16 lg:py-24"><Mandala className="-top-24 -right-32 w-96 text-gold/25" />
+        <div className="wrap relative grid gap-8 sm:gap-14 lg:grid-cols-[1fr_1.2fr]">
           <p className="font-serif text-2xl leading-relaxed text-brand lg:text-3xl">A bee visits flowers within a few kilometres of its hive. Whatever grows there, that season, is what ends up in the comb.</p>
           <div className="prose-x text-lg">
             <p>That is why acacia honey from a Kashmir valley pours pale and floral, and forest honey from the Sundarbans comes out dark with a savoury edge. Blend them and heat them, and both disappear into the same sweet syrup.</p>
@@ -22,8 +22,8 @@ export default function OurStory() {
           </div>
         </div>
       </div>
-      <div className="grid sm:grid-cols-2">{[["acacia-sundarban", "Two honey jars, one pale and one dark"], ["ghee", "A jar of golden ghee on a wooden board"]].map(([k, alt]) => <div key={k} className="relative aspect-[6/5]"><Image src={`/images/${k}.jpg`} alt={alt} fill sizes="(min-width: 640px) 50vw, 100vw" className="object-cover" /></div>)}</div>
-      <div className="forest border-t-4 border-gold py-16 text-center"><p className="font-serif text-3xl font-bold text-white">Start with one jar</p><Link href="/collections/honey" className="pill-gold mt-6">Explore the honeys</Link></div>
+      <div className="grid grid-cols-2">{[["acacia-sundarban", "Two honey jars, one pale and one dark"], ["ghee", "A jar of golden ghee on a wooden board"]].map(([k, alt]) => <div key={k} className="relative aspect-[6/5]"><Image src={`/images/${k}.jpg`} alt={alt} fill sizes="(min-width: 640px) 50vw, 50vw" className="object-cover" /></div>)}</div>
+      <div className="forest border-t-4 border-gold py-12 text-center sm:py-16"><p className="font-serif text-3xl font-bold text-white">Start with one jar</p><Link href="/collections/honey" className="pill-gold mt-6">Explore the honeys</Link></div>
     </>
   );
 }

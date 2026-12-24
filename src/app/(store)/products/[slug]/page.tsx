@@ -35,24 +35,24 @@ export default async function ProductPage({ params }: Props) {
   return (
     <Page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      <div className="grid items-start gap-10 md:grid-cols-2 lg:gap-16">
+      <div className="grid items-start gap-7 md:grid-cols-2 md:gap-10 lg:gap-16">
         <ProductGallery images={p.images} video={p.video_url} name={p.name} />
         <div>
           <Link href={`/collections/${p.category.slug}`} className="kicker hover:underline">{p.category.name}</Link>
-          <h1 className="display mt-3 text-[2.1rem] leading-tight lg:text-5xl">{p.name}</h1>
+          <h1 className="display mt-3 text-[1.8rem] leading-tight sm:text-[2.1rem] lg:text-5xl">{p.name}</h1>
           <p className="mt-3 flex flex-wrap items-center gap-3 text-muted">{p.origin && <span className="font-semibold text-moss">{p.origin}</span>}{rating && <a href="#reviews"><Stars rating={rating} /></a>}</p>
-          {p.short_description && <p className="mt-3 text-xl text-muted">{p.short_description}</p>}
+          {p.short_description && <p className="mt-3 text-lg text-muted sm:text-xl">{p.short_description}</p>}
           {p.status === "coming_soon" ? <div className="mt-8 max-w-sm rounded-2xl border border-dashed border-gold bg-white p-6"><p className="mb-4 font-semibold">Coming soon</p><NotifyMe productId={p.id} name={p.name} /></div> : <ProductBuy variants={p.variants} productId={p.id} name={p.name} />}
           {p.description && <div className="mt-8 max-w-prose leading-relaxed whitespace-pre-line">{p.description}</div>}
           {facts.length > 0 && <dl className="mt-8 divide-y divide-line border-y border-line">{facts.map(([k, v]) => <div key={k} className="grid gap-1 py-4 sm:grid-cols-[9rem_1fr]"><dt className="font-semibold">{k}</dt><dd className="whitespace-pre-line text-muted">{v}</dd></div>)}</dl>}
         </div>
       </div>
       {reviews.length > 0 && (
-        <section id="reviews" className="mt-20 scroll-mt-32"><h2 className="h-section">Reviews from buyers</h2>
+        <section id="reviews" className="mt-14 scroll-mt-32 sm:mt-20"><h2 className="h-section">Reviews from buyers</h2>
           <ul className="mt-4 grid gap-6 sm:grid-cols-2">{reviews.map((r) => <li key={r.id} className="card p-6"><p className="font-bold text-honey">{r.rating} out of 5</p><p className="mt-1">{r.body}</p><p className="mt-2 text-sm text-muted">{r.display_name}, {date(r.created_at)}</p></li>)}</ul>
         </section>
       )}
-      {more.length > 0 && <section className="mt-20"><h2 className="h-section mb-8">More from the harvest</h2><ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">{more.map((x) => <li key={x.id}><ProductCard product={x} /></li>)}</ul></section>}
+      {more.length > 0 && <section className="mt-14 sm:mt-20"><h2 className="h-section mb-6 sm:mb-8">More from the harvest</h2><ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:gap-7 xl:grid-cols-4">{more.map((x) => <li key={x.id}><ProductCard product={x} /></li>)}</ul></section>}
     </Page>
   );
 }

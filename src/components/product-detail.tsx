@@ -18,9 +18,9 @@ export function ProductGallery({ images, video, name }: { images: { url: string;
         {showVideo ? <video key={video} src={video} controls autoPlay muted playsInline className="absolute inset-0 size-full object-contain" /> : images[at] && <Image src={images[at].url} alt={images[at].alt || name} fill preload={at === 0} sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />}
       </div>
       {images.length + (video ? 1 : 0) > 1 && (
-        <div className="mt-3 flex gap-2">
-          {images.map((im, i) => <button key={im.url} onClick={() => setAt(i)} aria-label={`Show image ${i + 1}`} aria-pressed={at === i} className="relative size-20 overflow-hidden rounded-xl bg-sand aria-pressed:outline-2 aria-pressed:outline-gold"><Image src={im.url} alt="" fill sizes="80px" className="object-cover" /></button>)}
-          {video && <button onClick={() => setAt(images.length)} aria-label="Play video" aria-pressed={!!showVideo} className="grid size-20 place-items-center rounded-xl bg-brand text-gold aria-pressed:outline-2 aria-pressed:outline-gold"><Play aria-hidden /></button>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {images.map((im, i) => <button key={im.url} onClick={() => setAt(i)} aria-label={`Show image ${i + 1}`} aria-pressed={at === i} className="relative size-16 overflow-hidden rounded-xl bg-sand aria-pressed:outline-2 aria-pressed:outline-gold"><Image src={im.url} alt="" fill sizes="80px" className="object-cover" /></button>)}
+          {video && <button onClick={() => setAt(images.length)} aria-label="Play video" aria-pressed={!!showVideo} className="grid size-16 place-items-center rounded-xl bg-brand text-gold aria-pressed:outline-2 aria-pressed:outline-gold"><Play aria-hidden /></button>}
         </div>
       )}
     </div>
@@ -44,7 +44,7 @@ export function ProductBuy({ variants, productId, name }: { variants: Variant[];
   const v = variants.find((x) => x.id === id)!;
   const max = Math.min(20, v.available);
   return (
-    <div className="mt-7 rounded-3xl border border-gold/40 bg-white p-6 sm:p-7">
+    <div className="mt-6 rounded-3xl border border-gold/40 bg-white p-5 sm:mt-7 sm:p-7">
       <div className="flex flex-wrap items-center gap-3"><Price price={v.price_paise} mrp={v.mrp_paise} size="text-4xl" />{v.mrp_paise > v.price_paise && <span className="rounded-full bg-good-wash px-3 py-1 text-sm font-bold text-good">{percentOff(v.price_paise, v.mrp_paise)}% off, save {rupees(v.mrp_paise - v.price_paise)}</span>}</div>
       <fieldset className="mt-6"><legend className="mb-2.5 font-semibold">Size</legend>
         <div className="flex flex-wrap gap-2.5">
@@ -57,10 +57,10 @@ export function ProductBuy({ variants, productId, name }: { variants: Variant[];
       </fieldset>
       {v.available > 0 ? (
         <>
-          <div className="mt-6 grid gap-3 sm:grid-cols-[auto_1fr_1fr]">
-            <div><Quantity value={n} max={max} onChange={setN} name="to add" /></div>
-            <button className="pill-green" onClick={() => { cartActions.add(v.id, n); cartActions.open(true); }}>Add to cart</button>
-            <button className="pill-gold" onClick={() => { cartActions.add(v.id, n); router.push("/checkout"); }}>Buy now</button>
+          <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-[auto_1fr_1fr]">
+            <div className="col-span-2 xl:col-span-1"><Quantity value={n} max={max} onChange={setN} name="to add" /></div>
+            <button className="pill-green px-4!" onClick={() => { cartActions.add(v.id, n); cartActions.open(true); }}>Add to cart</button>
+            <button className="pill-gold px-4!" onClick={() => { cartActions.add(v.id, n); router.push("/checkout"); }}>Buy now</button>
           </div>
           {v.available <= 5 && <p className="mt-3 text-sm font-medium text-warn">Only {v.available} left</p>}
         </>

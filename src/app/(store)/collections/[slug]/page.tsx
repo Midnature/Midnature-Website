@@ -24,8 +24,8 @@ export default async function Collection({ params }: Props) {
   return (
     <>
       <div className="forest relative overflow-hidden border-b-4 border-gold text-white"><Comb id="comb-col" />
-        <div className="wrap relative flex min-h-64 items-center justify-between gap-8 py-12"><div className="max-w-xl"><h1 className="font-serif text-4xl font-bold sm:text-5xl">{c.name}</h1>{c.description && <p className="mt-4 text-lg leading-relaxed text-white/85">{c.description}</p>}</div>
-          {c.image_url && <span className="ring-gold hidden shrink-0 rounded-full p-1 sm:block"><span className="relative block size-44 overflow-hidden rounded-full lg:size-52"><Image src={c.image_url} alt="" fill preload sizes="208px" className="scale-125 object-cover" /></span></span>}</div>
+        <div className="wrap relative flex items-center justify-between gap-5 py-8 sm:min-h-64 sm:gap-8 sm:py-12"><div className="max-w-xl"><h1 className="font-serif text-3xl font-bold sm:text-5xl">{c.name}</h1>{c.description && <p className="mt-2 leading-relaxed sm:mt-4 sm:text-lg text-white/85">{c.description}</p>}</div>
+          {c.image_url && <span className="ring-gold block shrink-0 rounded-full p-1"><span className="relative block size-20 sm:size-44 overflow-hidden rounded-full lg:size-52"><Image src={c.image_url} alt="" fill preload sizes="208px" className="scale-125 object-cover" /></span></span>}</div>
       </div>
       <Page><FilterGrid products={products} filters={subs} ratings={reviews.ratings} empty={`${c.name} is on its way.`} head={<p className="text-muted">{products.length} {products.length === 1 ? "product" : "products"}</p>} /></Page>
     </>

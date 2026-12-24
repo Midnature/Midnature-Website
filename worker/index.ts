@@ -19,10 +19,12 @@ type ExecutionContext = { waitUntil(p: Promise<unknown>): void; exports: { ShopP
 type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: string; NEXT_PUBLIC_SUPABASE_URL?: string; NEXT_PUBLIC_SUPABASE_ANON_KEY?: string };
 
 const FRESH = 300; // seconds a page is served as it is
-const STALE = 3600; // for this long after that it is still served, while a new one is made behind it
+const STALE = 900; // for this long after that it is still served, while a new one is made behind it
 const PUBLIC = /^\/(shop|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
 // Admin pages whose changes show in the shop. Saving on one of them clears the kept pages.
-const SHOWS = /^\/admin\/(products|categories|inventory|announcements|settings|recipes|lab-reports|reviews|club|coupons|support\/setup)(\/|$)/;
+const SHOWS = /^\/admin\/(products|categories|inventory|orders|announcements|settings|recipes|lab-reports|reviews|club|coupons|support\/setup)(\/|$)/;
+// Customers change stock too: an order, a payment and joining the club all do.
+const SELLS = /^\/(api\/checkout|api\/razorpay\/(verify|webhook)|club\/[\w-]+)$/;
 // What Next.js looks at when it answers a click inside the site.
 const SHAPE = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
 const KEY = "mn-key";
@@ -62,6 +64,8 @@ export class ShopPages extends WorkerEntrypoint<Env> {
   }
   async clear() { return (this.ctx as unknown as { cache?: { purge(o: { tags: string[] }): Promise<unknown> } }).cache?.purge({ tags: ["shop"] }); }
 }
+
+const clearShop = (ctx: ExecutionContext) => ctx.exports.ShopPages.clear().then(() => console.log("Kept shop pages cleared"), (e) => console.error("Kept pages not cleared", e));
 
 const settings = (env: Env) => ({ base: env.NEXT_PUBLIC_SUPABASE_URL ?? built.NEXT_PUBLIC_SUPABASE_URL, key: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? built.NEXT_PUBLIC_SUPABASE_ANON_KEY, secret: env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY });
 const jarOf = (request: Request) => new Map(parseCookieHeader(request.headers.get("cookie") ?? "").map((c) => [c.name, c.value ?? ""]));
@@ -139,7 +143,8 @@ const worker = {
       out = new Response(out.body, out);
       set.forEach((c) => out.headers.append("set-cookie", c));
       if (!out.headers.has("cache-control")) out.headers.set("cache-control", "private, no-store");
-      if (request.method === "POST" && SHOWS.test(url.pathname) && out.headers.getSetCookie().some((c) => c.startsWith("mn_fresh=1"))) ctx.waitUntil(ctx.exports.ShopPages.clear().catch((e) => console.error("Kept pages not cleared", e)));
+      const saved = SHOWS.test(url.pathname) && out.headers.getSetCookie().some((c) => c.startsWith("mn_fresh=1"));
+      if (request.method === "POST" && (saved || (SELLS.test(url.pathname) && out.status < 400))) ctx.waitUntil(clearShop(ctx));
     }
     if (url.hostname.endsWith(".workers.dev")) out.headers.set("x-robots-tag", "noindex"); // test address: keep it out of Google
     return out;
@@ -150,6 +155,7 @@ const worker = {
     const said = await r.text();
     if (!r.ok) throw new Error(`Nightly job failed: ${r.status} ${said.slice(0, 300)}`);
     console.log("Nightly job", said);
+    await clearShop(ctx); // held items went back on sale, and club deliveries used some
   },
 };
 export default worker;

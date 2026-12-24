@@ -34,6 +34,9 @@
   --ease-soft: cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 
+/* Small phones, and any phone held sideways. */
+@custom-variant phone { @media (width < 48rem), (height < 31rem) { @slot; } }
+
 @layer base {
   body { background: var(--color-white); color: var(--color-ink); font-family: var(--font-sans); }
   :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
@@ -74,7 +77,7 @@
   .card { @apply rounded-2xl border border-line bg-white; }
   .forest { background: radial-gradient(120% 140% at 0% 100%, #35401f 0%, transparent 45%), linear-gradient(100deg, #1c3322 0%, #10342a 48%, #2f6249 100%); }
   .ring-gold { background: conic-gradient(from 210deg, #c49a45, #e6c981, #48634f, #10342a, #c49a45); }
-  .rail { @apply flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 lg:gap-7; scrollbar-width: none; }
+  .rail { @apply relative flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 lg:gap-7; scrollbar-width: none; }
   .rail::-webkit-scrollbar { display: none; }
   .rail > * { @apply snap-start; }
   .prose-x { @apply max-w-[68ch] space-y-4 leading-relaxed text-muted; }
@@ -83,10 +86,13 @@
   .prose-x a { @apply text-brand underline decoration-gold underline-offset-4; }
 
   .link { @apply underline decoration-line underline-offset-4 hover:decoration-current; }
+  @media (pointer: coarse) { button.link { padding-block: 0.6rem; margin-block: -0.3rem; } } /* easy to hit with a thumb */
   .panel { @apply rounded-lg border border-line bg-white; }
   .table-x { @apply w-full text-sm; }
   .table-x th { @apply border-b border-line px-3 py-2.5 text-left font-medium text-muted whitespace-nowrap; }
   .table-x td { @apply border-b border-line px-3 py-3 align-top; }
+  /* on a phone a table slides sideways inside its box, so its columns can stay readable */
+  @media (width < 40rem) { .table-x td:not(.num):not(:has(> input)) { min-width: 7.5rem; } .table-x td:has(> :is(a, img, div) img) { min-width: 13rem !important; } }
   .table-x tr:last-child td { @apply border-b-0; }
   .table-x .num { @apply text-right tabular-nums whitespace-nowrap; }
 }

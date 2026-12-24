@@ -18,16 +18,16 @@ export function StoreHeader() {
   const at = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-cream/90 backdrop-blur-md">
-      <div className="wrap flex h-[4.5rem] items-center justify-between gap-4 sm:h-24">
+      <div className="wrap flex h-16 items-center justify-between gap-2 sm:h-24 sm:gap-4">
         <button className="-ml-2 p-2 lg:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpenAt(open ? null : path)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">{open ? "Close menu" : "Open menu"}</span></button>
         <Link href="/"><Logo /><span className="sr-only">, home</span></Link>
         <nav aria-label="Main" className="hidden gap-9 lg:flex">
           {LINKS.map(([href, name]) => <Link key={href} href={href} aria-current={at(href) ? "page" : undefined} className="relative py-2 font-medium after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current]:after:scale-x-100">{name}</Link>)}
         </nav>
-        <div className="-mr-2 flex items-center gap-1 sm:gap-4">
+        <div className="-mr-2 flex items-center sm:gap-4">
           <Link href="/account" className="rounded-full p-2 transition-colors hover:bg-gold-wash"><User aria-hidden /><span className="sr-only">Your account</span></Link>
           <button className="relative rounded-full p-2 transition-colors hover:bg-gold-wash" onClick={() => cartActions.open(true)}><ShoppingBag aria-hidden /><span className="sr-only">Open cart, {count} items</span>
-            <motion.span key={count} initial={{ scale: 0.6 }} animate={{ scale: 1 }} aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-bold text-gold-light">{count}</motion.span>
+            <motion.span key={count} initial={{ scale: 0.6 }} animate={{ scale: 1 }} aria-hidden="true" className="absolute -top-0.5 right-0 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-bold text-gold-light">{count}</motion.span>
           </button>
         </div>
       </div>

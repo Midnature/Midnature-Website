@@ -61,39 +61,39 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }} />
       <Hero />
 
-      <section aria-label="Shop by collection" className="relative overflow-hidden border-b border-line bg-white py-12 lg:py-16">
+      <section aria-label="Shop by collection" className="relative overflow-hidden border-b border-line bg-white py-7 sm:py-12 lg:py-16">
         <Clouds className="top-8 right-[8%] hidden w-64 text-brand/10 lg:block" />
         <FlyingBee className="right-[10%] bottom-8 hidden xl:block" box={[260, 60]} path="M5 35C60 5 90 55 140 35S210 5 250 25" size={30} />
-        <ul className="wrap relative flex snap-x scroll-px-5 gap-7 overflow-x-auto pt-2 pb-1 [scrollbar-width:none] sm:justify-center sm:gap-12">
+        <ul className="wrap relative flex snap-x scroll-px-5 gap-4 overflow-x-auto pt-2 pb-1 [scrollbar-width:none] sm:justify-center sm:gap-12">
           {circles.map((c) => (
             <li key={c.id} className="shrink-0 snap-start">
-              <Link href={`/collections/${c.slug}`} className="group block w-24 text-center sm:w-32">
+              <Link href={`/collections/${c.slug}`} className="group block w-19 text-center sm:w-32">
                 <span className="relative block">
                   <span className="ring-gold block rounded-full p-[3px] transition-transform duration-500 ease-soft group-hover:rotate-12"><span className="block rounded-full bg-white p-1"><span className="relative block aspect-square overflow-hidden rounded-full"><Image src={c.image_url!} alt="" fill sizes="128px" className="scale-125 object-cover transition-transform duration-500 ease-soft group-hover:-rotate-12" /></span></span></span>
                   {soon(c.id) ? <span className="absolute -top-1 right-0 rounded-full bg-gold px-2 py-0.5 text-[0.68rem] font-bold text-brand-dark">Soon</span> : best(c.id) > 0 && <span className="absolute -top-1 right-0 rounded-full bg-brand px-2 py-0.5 text-[0.68rem] font-bold text-gold-light">-{best(c.id)}%</span>}
                 </span>
-                <span className="mt-3 block font-semibold decoration-gold decoration-2 underline-offset-4 group-hover:underline">{c.name}</span>
+                <span className="mt-2 block text-sm font-semibold decoration-gold sm:mt-3 sm:text-base decoration-2 underline-offset-4 group-hover:underline">{c.name}</span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="relative overflow-hidden py-16 lg:py-24">
+      <section className="relative overflow-hidden py-11 sm:py-16 lg:py-24">
         <Sprig className="-top-2 left-4 w-52 text-brand/10" /><Clouds className="top-10 right-10 hidden w-64 text-brand/10 lg:block" />
         <div className="wrap relative">
           <FilterGrid products={honey} ratings={reviews.ratings} filters={categories.filter((c) => c.parent_id === honeyId)} empty="Our first jars are on their way."
             head={<Head kicker="Shop our harvest" title="Pure Raw Honey Collection" text="Cold-extracted, unheated, single-origin honeys straight from Indian forests and valleys." />} />
-          <p className="mt-10 text-center"><Link href="/shop" className="pill-line">See everything we make<ArrowRight aria-hidden size={17} className="text-gold" /></Link></p>
+          <p className="mt-7 text-center sm:mt-10"><Link href="/shop" className="pill-line">See everything we make<ArrowRight aria-hidden size={17} className="text-gold" /></Link></p>
         </div>
       </section>
 
       {combos.length > 0 && (
-        <section className="relative overflow-hidden bg-white py-16 lg:py-24">
+        <section className="relative overflow-hidden bg-white py-11 sm:py-16 lg:py-24">
           <Hexes className="top-4 right-6 hidden w-40 lg:block" />
           <div className="wrap relative">
             <Rail label="combos" head={<Head kicker="Pairs that cost less" title="Our Honey Combos" text="Two honeys chosen to sit beside each other. Taste the difference a place makes." />}>
-              {combos.map((p) => <li key={p.id} className="w-[82vw] shrink-0 sm:w-[23rem]"><ProductCard product={p} rating={reviews.ratings[p.id]} /></li>)}
+              {combos.map((p) => <li key={p.id} className="w-[62vw] shrink-0 sm:w-[23rem]"><ProductCard product={p} rating={reviews.ratings[p.id]} /></li>)}
             </Rail>
           </div>
           <Farm className="-bottom-1 left-0 w-[30rem] text-brand/25 max-lg:hidden" /><div className="hidden h-14 lg:block" />
@@ -101,20 +101,20 @@ export default async function Home() {
       )}
 
       {pantry.length > 0 && (
-        <section className="relative overflow-hidden py-16 lg:py-24">
+        <section className="relative overflow-hidden py-11 sm:py-16 lg:py-24">
           <Clouds className="top-8 right-12 hidden w-64 text-brand/10 lg:block" />
           <div className="wrap relative">
-            <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
               <Head kicker={pantry.every((p) => p.status === "coming_soon") ? "Launching soon" : "From the kitchen"} title="Ghee & Pantry" text="Traditional kitchen essentials, made with the same care as our honey." />
               {pantry.every((p) => p.status === "coming_soon") && <span className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-gold-wash px-5 py-2 text-sm font-bold"><Clock aria-hidden size={17} />Coming soon</span>}
             </div>
-            <ul className="grid gap-6 md:grid-cols-3 lg:gap-8">
+            <ul className="grid gap-3 sm:gap-6 md:grid-cols-3 lg:gap-8">
               {pantry.map((p, i) => {
                 const Icon = [Sparkles, Droplets, Leaf][i % 3];
                 return p.status === "coming_soon" ? (
-                  <li key={p.id} className="flex flex-col items-center overflow-hidden rounded-2xl border border-dashed border-gold/70 bg-white p-8 text-center">
-                    {p.images[0] ? <span className="ring-gold rounded-full p-[3px]"><span className="relative block size-28 overflow-hidden rounded-full"><Image src={p.images[0].url} alt="" fill sizes="112px" className="scale-125 object-cover" /></span></span> : <span className="grid size-28 place-items-center rounded-full border border-gold/50 bg-gold-wash text-honey"><Icon aria-hidden size={36} strokeWidth={1.6} /></span>}
-                    <h3 className="display mt-5 text-xl">{p.name}</h3><p className="mt-2 mb-6 text-muted">{p.short_description}</p><div className="mt-auto w-full max-w-60"><NotifyMe productId={p.id} name={p.name} /></div>
+                  <li key={p.id} className="flex flex-col items-center overflow-hidden rounded-2xl border border-dashed border-gold/70 bg-white p-8 text-center max-md:grid max-md:grid-cols-[5rem_1fr] max-md:items-start max-md:gap-x-4 max-md:p-4 max-md:text-left">
+                    {p.images[0] ? <span className="ring-gold rounded-full p-[3px] max-md:row-span-3"><span className="relative block size-28 max-md:size-[4.6rem] overflow-hidden rounded-full"><Image src={p.images[0].url} alt="" fill sizes="112px" className="scale-125 object-cover" /></span></span> : <span className="grid size-28 place-items-center rounded-full border border-gold/50 bg-gold-wash text-honey max-md:row-span-3 max-md:size-20"><Icon aria-hidden size={36} strokeWidth={1.6} /></span>}
+                    <h3 className="display mt-5 text-xl max-md:mt-0 max-md:text-lg">{p.name}</h3><p className="mt-2 mb-6 text-muted max-md:mt-1 max-md:mb-3 max-md:text-[0.95rem]">{p.short_description}</p><div className="mt-auto w-full max-w-60"><NotifyMe productId={p.id} name={p.name} /></div>
                   </li>
                 ) : <li key={p.id}><ProductCard product={p} rating={reviews.ratings[p.id]} /></li>;
               })}
@@ -124,7 +124,7 @@ export default async function Home() {
       )}
 
       {plans.length > 0 && (
-        <section id="club" className="relative overflow-hidden border-t border-line bg-sand/60 py-16 lg:py-24">
+        <section id="club" className="relative overflow-hidden border-t border-line bg-sand/60 py-11 sm:py-16 lg:py-24">
           <div className="wrap relative">
             <Head mid kicker="Harvest Club" title="Subscribe & Save Every Month" text={<>Pause, skip or cancel any time. <strong className="rounded-full bg-gold-wash px-3 py-1 text-base font-bold whitespace-nowrap text-brand">Cash on delivery</strong></>} />
             <ul className={`mx-auto mt-14 grid items-stretch gap-8 ${plans.length === 1 ? "max-w-md" : plans.length === 2 ? "max-w-4xl lg:grid-cols-2" : "lg:grid-cols-3"}`}>
@@ -147,51 +147,51 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="relative isolate overflow-hidden py-16 lg:py-28">
+      <section className="relative isolate overflow-hidden py-11 sm:py-16 lg:py-28">
         <Image src="/images/field.jpg" alt="" fill sizes="100vw" className="-z-20 object-cover" /><div className="absolute inset-0 -z-10 bg-linear-to-b from-cream/90 via-cream/60 to-cream/20" />
         <div className="wrap">
           <Reveal><Head mid kicker="Our nature storyboard" title="From Loss to Revival" text={<span className="text-ink">What modern farming does to pollinators, and what a jar of MIDNATURE can do about it.</span>} /></Reveal>
-          <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:gap-7 xl:grid-cols-4">
-            {STORY.map((s, i) => <li key={s.n}><Reveal delay={i * 0.08} className="h-full rounded-2xl bg-white p-7 shadow-[0_20px_50px_-30px_rgba(16,52,42,0.6)]"><span className={`grid size-11 place-items-center rounded-full font-bold ${s.c}`}>{s.n}</span><h3 className="display mt-4 text-xl">{s.t}</h3><p className="mt-2 leading-relaxed text-muted">{s.d}</p></Reveal></li>)}
+          <ol className="mt-7 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-5 lg:gap-7 xl:grid-cols-4">
+            {STORY.map((s, i) => <li key={s.n}><Reveal delay={i * 0.08} className="h-full rounded-2xl bg-white p-4 sm:p-7 shadow-[0_20px_50px_-30px_rgba(16,52,42,0.6)]"><span className={`grid size-9 place-items-center rounded-full font-bold sm:size-11 ${s.c}`}>{s.n}</span><h3 className="display mt-3 text-base sm:mt-4 sm:text-xl">{s.t}</h3><p className="mt-1.5 text-sm leading-relaxed text-muted sm:mt-2 sm:text-base">{s.d}</p></Reveal></li>)}
           </ol>
-          <div className="forest relative mt-10 flex flex-wrap items-center justify-between gap-8 overflow-hidden rounded-3xl border border-gold/60 p-8 text-white lg:p-11">
+          <div className="forest relative mt-5 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-3xl border border-gold/60 p-6 sm:mt-10 sm:gap-8 sm:p-8 text-white lg:p-11">
             <Comb id="comb-campaign" />
-            <div className="relative max-w-2xl"><p className="flex items-center gap-2.5 font-semibold text-gold-light"><Sprout aria-hidden size={19} />#GrowWithMIDNATURE</p><h3 className="mt-3 font-serif text-3xl font-bold lg:text-4xl">One jar, one bee-friendly flower</h3><p className="mt-3 text-lg leading-relaxed text-white/85">Look for the seed packet with your jar: marigold, sunflower or tulsi. Plant it, then share a photo with #GrowWithMIDNATURE.</p></div>
+            <div className="relative max-w-2xl"><p className="flex items-center gap-2.5 font-semibold text-gold-light"><Sprout aria-hidden size={19} />#GrowWithMIDNATURE</p><h3 className="mt-2 font-serif text-2xl font-bold sm:mt-3 sm:text-3xl lg:text-4xl">One jar, one bee-friendly flower</h3><p className="mt-2 leading-relaxed text-white/85 sm:mt-3 sm:text-lg">Look for the seed packet with your jar: marigold, sunflower or tulsi. Plant it, then share a photo with #GrowWithMIDNATURE.</p></div>
             {settings.seeds_shared ? <p className="relative rounded-2xl border border-gold/40 bg-white/10 px-8 py-5 text-center"><span className="block font-serif text-4xl font-bold text-gold-light">{settings.seeds_shared.toLocaleString("en-IN")}</span>seeds shared so far</p> : <Link href="/our-story" className="pill-gold relative">Read our story</Link>}
           </div>
         </div>
       </section>
 
-      <section className="relative overflow-hidden bg-white py-16 lg:py-24">
+      <section className="relative overflow-hidden bg-white py-11 sm:py-16 lg:py-24">
         <Mandala className="-top-16 -left-36 w-96 text-gold/30" /><Mandala className="-right-40 -bottom-40 w-96 text-brand/15" />
         <div className="wrap relative grid items-stretch gap-10 lg:grid-cols-[5fr_7fr]">
-          <div className="rounded-3xl border border-line bg-sand p-8 lg:p-10">
+          <div className="rounded-3xl border border-line bg-sand p-5 sm:p-8 lg:p-10">
             <p className="flex items-center gap-2.5 text-[0.85rem] font-bold tracking-[0.14em] text-honey uppercase"><ShieldCheck aria-hidden size={19} />{report ? "Latest lab report" : "Lab reports"}</p>
-            <h2 className="display mt-3 text-3xl lg:text-4xl">{report ? report.title : "Don’t take our word for it"}</h2>
-            <p className="mt-4 text-lg leading-relaxed text-muted">{report ? [report.batch_number && `Batch ${report.batch_number}.`, report.lab_name && `Tested by ${report.lab_name}.`, report.tested_on && date(report.tested_on) + "."].filter(Boolean).join(" ") : "We publish each lab report as it comes in, so you can read the numbers yourself. Here is what to look for."}</p>
-            <dl className="mt-7 grid gap-4 sm:grid-cols-2">
-              {report?.results.length ? report.results.slice(0, 6).map((r) => <div key={r.label} className="rounded-2xl bg-white p-4"><dt className="font-semibold">{r.label}</dt><dd className="text-good">{r.value}</dd></div>)
-                : CHECKS.map(({ icon: Icon, t, d }) => <div key={t} className="rounded-2xl bg-white p-4"><dt className="flex items-center gap-2 font-semibold"><Icon aria-hidden size={17} className="text-gold" />{t}</dt><dd className="mt-1 text-sm text-muted">{d}</dd></div>)}
+            <h2 className="display mt-2 text-2xl sm:mt-3 sm:text-3xl lg:text-4xl">{report ? report.title : "Don’t take our word for it"}</h2>
+            <p className="mt-2 leading-relaxed text-muted sm:mt-4 sm:text-lg">{report ? [report.batch_number && `Batch ${report.batch_number}.`, report.lab_name && `Tested by ${report.lab_name}.`, report.tested_on && date(report.tested_on) + "."].filter(Boolean).join(" ") : "We publish each lab report as it comes in, so you can read the numbers yourself. Here is what to look for."}</p>
+            <dl className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-7 sm:gap-4">
+              {report?.results.length ? report.results.slice(0, 6).map((r) => <div key={r.label} className="rounded-2xl bg-white p-3 sm:p-4"><dt className="font-semibold">{r.label}</dt><dd className="text-good">{r.value}</dd></div>)
+                : CHECKS.map(({ icon: Icon, t, d }) => <div key={t} className="rounded-2xl bg-white p-3 sm:p-4"><dt className="flex items-center gap-2 text-sm font-semibold sm:text-base"><Icon aria-hidden size={17} className="shrink-0 text-gold" />{t}</dt><dd className="mt-1 text-sm text-muted">{d}</dd></div>)}
             </dl>
             <Link href="/lab-reports" className="pill-green mt-7">{report ? "Read the reports" : "How we test"}<ArrowRight aria-hidden size={17} className="text-gold" /></Link>
           </div>
           <div className="flex flex-col">
             <p className="kicker">From our table to yours</p>
-            <h2 className="display mt-3 text-3xl lg:text-4xl">{reviews.latest.length ? "Real Stories From Our Harvest Family" : "Be our first story"}</h2>
+            <h2 className="display mt-2 text-2xl sm:mt-3 sm:text-3xl lg:text-4xl">{reviews.latest.length ? "Real Stories From Our Harvest Family" : "Be our first story"}</h2>
             {reviews.latest.length ? (
               <ul className={`mt-7 grid gap-5 ${reviews.latest.length > 1 ? "sm:grid-cols-2" : ""}`}>{reviews.latest.slice(0, 4).map((r) => <li key={r.id} className="card flex flex-col p-6"><p className="flex gap-0.5" role="img" aria-label={`${r.rating} out of 5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} aria-hidden size={17} className={n <= r.rating ? "fill-gold text-gold" : "text-line"} />)}</p><p className="mt-3 line-clamp-5 leading-relaxed">{r.body}</p><p className="mt-auto pt-4 text-sm font-semibold text-honey">{r.display_name}, verified buyer</p></li>)}</ul>
             ) : (
-              <div className="relative mt-7 flex min-h-80 flex-1 items-end overflow-hidden rounded-3xl bg-brand"><Image src="/images/pour.jpg" alt="Honey pouring from a wooden dipper into a MIDNATURE jar" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover object-[80%_50%]" /><div className="absolute inset-0 bg-linear-to-t from-brand-dark/90 via-brand-dark/25 to-transparent" /><div className="relative p-8 text-white"><p className="max-w-sm text-lg leading-relaxed">Only people who have bought and received a jar can leave a review here, so every one you read will be real.</p><Link href="/collections/honey" className="pill-gold mt-5">Choose your jar</Link></div></div>
+              <div className="relative mt-5 flex min-h-72 sm:mt-7 sm:min-h-80 flex-1 items-end overflow-hidden rounded-3xl bg-brand"><Image src="/images/pour.jpg" alt="Honey pouring from a wooden dipper into a MIDNATURE jar" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover object-[80%_50%]" /><div className="absolute inset-0 bg-linear-to-t from-brand-dark/95 via-brand-dark/70 to-transparent sm:from-brand-dark/90 sm:via-brand-dark/25" /><div className="relative p-5 text-white sm:p-8"><p className="max-w-sm sm:text-lg leading-relaxed">Only people who have bought and received a jar can leave a review here, so every one you read will be real.</p><Link href="/collections/honey" className="pill-gold mt-5">Choose your jar</Link></div></div>
             )}
           </div>
         </div>
-        <ul className="wrap relative mt-14 grid gap-px overflow-hidden sm:grid-cols-2 lg:grid-cols-4">{trust.map(({ icon: Icon, t, d }) => <li key={t} className="flex items-center gap-4 border-t border-line py-5"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold-wash text-honey"><Icon aria-hidden size={21} /></span><span><strong className="block">{t}</strong><span className="text-sm text-muted">{d}</span></span></li>)}</ul>
+        <ul className="wrap relative mt-8 grid grid-cols-2 gap-x-4 overflow-hidden sm:mt-14 sm:gap-px lg:grid-cols-4">{trust.map(({ icon: Icon, t, d }) => <li key={t} className="flex items-start gap-3 border-t border-line py-4 max-sm:flex-col max-sm:gap-2 sm:items-center sm:gap-4 sm:py-5"><span className="grid size-10 sm:size-12 shrink-0 place-items-center rounded-full bg-gold-wash text-honey"><Icon aria-hidden size={21} /></span><span><strong className="block">{t}</strong><span className="text-sm text-muted">{d}</span></span></li>)}</ul>
       </section>
 
       {recipes.length > 0 && (
-        <section className="relative overflow-hidden bg-linear-to-b from-good-wash to-cream py-16 lg:py-24">
+        <section className="relative overflow-hidden bg-linear-to-b from-good-wash to-cream py-11 sm:py-16 lg:py-24">
           <div className="wrap relative">
-            <Rail label="recipes" head={<Head kicker="Recipe journal" title="Simple Daily Recipes" text="Easy ways to put a spoon of raw honey into an ordinary day." />}>{recipes.map((r) => <li key={r.id} className="w-[82vw] shrink-0 sm:w-[23rem]"><RecipeCard recipe={r} /></li>)}</Rail>
+            <Rail label="recipes" head={<Head kicker="Recipe journal" title="Simple Daily Recipes" text="Easy ways to put a spoon of raw honey into an ordinary day." />}>{recipes.map((r) => <li key={r.id} className="w-[70vw] shrink-0 sm:w-[23rem]"><RecipeCard recipe={r} /></li>)}</Rail>
           </div>
         </section>
       )}

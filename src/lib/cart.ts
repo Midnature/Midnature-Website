@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Quote } from "@/lib/types";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Quote, Suggestion } from "@/lib/types";
 
 export type CartItem = { variant_id: string; quantity: number };
 type Cart = { items: CartItem[]; coupon: string | null };
@@ -55,28 +55,33 @@ export const cartActions = {
   open(on: boolean) { drawer = on; drawerListeners.forEach((l) => l()); },
 };
 
-/** Live prices, stock and totals from the server for whatever is in the cart. */
-export function useQuote(who: { email?: string; phone?: string; state?: string } = {}) {
+/** Live prices, stock and totals from the server for whatever is in the cart. `suggest` also asks what goes with it. */
+export function useQuote(who: { email?: string; phone?: string; state?: string; suggest?: boolean } = {}) {
   const c = useCart();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [tick, setTick] = useState(0);
-  const { email, phone, state } = who;
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const suggestedFor = useRef("");
+  const { email, phone, state, suggest = false } = who;
   useEffect(() => {
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       setBusy(true);
+      // Asked again only when a different thing is in the cart, not for every change of quantity.
+      const about = c.items.map((i) => i.variant_id).sort().join();
+      const ask = suggest && about !== suggestedFor.current;
       try {
-        const res = await fetch("/api/cart", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...c, email, phone, state }), signal: abort.signal });
+        const res = await fetch("/api/cart", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...c, email, phone, state, suggest: ask }), signal: abort.signal });
         const json = await res.json();
-        if (res.ok) { setQuote(json); setError(null); } else setError(json.error);
+        if (res.ok) { setQuote(json); setError(null); if (ask) { suggestedFor.current = about; setSuggestions(json.suggestions ?? []); } } else setError(json.error);
         setBusy(false);
       } catch {
         if (!abort.signal.aborted) { setError("We can't load prices right now. Check your connection."); setBusy(false); }
       }
     }, 150);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [c, email, phone, state, tick]);
-  return { cart: c, quote, error, busy, refresh: () => setTick((t) => t + 1) };
+  }, [c, email, phone, state, suggest, tick]);
+  return { cart: c, quote, suggestions, error, busy, refresh: () => setTick((t) => t + 1) };
 }

@@ -9,6 +9,7 @@ export type Quote = {
   subtotal: number; discount: number; shipping: number; tax: number; total: number; gst: boolean; gst_included: boolean; interstate: boolean;
   coupon_code: string | null; coupon_error: string | null; free_shipping_over: number | null; cod_enabled: boolean; online_enabled: boolean;
 };
+export type Suggestion = { variant_id: string; name: string; slug: string; label: string; image_url: string | null; price: number; mrp: number; pair: boolean };
 
 export type DocLine = { name: string; label?: string | null; sku?: string; hsn?: string | null; quantity: number; unit?: number; discount?: number; rate: number; taxable: number; tax: number; total: number; condition?: string };
 export type DocData = {
