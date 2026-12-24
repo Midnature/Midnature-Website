@@ -50,32 +50,35 @@ To remove an admin: `delete from public.admin_users where user_id = (select id f
 
 The site runs on **Cloudflare Workers**. The repository already holds the settings (`wrangler.jsonc`), so there is little to type.
 
-1. [Cloudflare dashboard](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **GitHub**. Allow Cloudflare to see only `Midnature/Midnature-Website`, then choose it.
-2. Use these build settings, then deploy:
+**Don't use "Create application > GitHub".** That route publishes `main` as soon as you save. Make an empty Worker first instead:
+
+1. [Cloudflare dashboard](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **Start with Hello World!** > **Get started**. Name it exactly `midnature-website` and press **Deploy**. This only puts up a "Hello World" page, not the shop.
+2. In the Worker: **Settings > Variables and secrets**, switch to **Previews Base**, and add `SUPABASE_SECRET_KEY` with the type **Secret** (Supabase > Project Settings > API Keys: the **secret** key). Do this before the first preview is built: later changes only reach new previews.
+3. **Settings > Builds > Connect**, choose `Midnature/Midnature-Website`, and use:
 
 | Setting | Value |
 | --- | --- |
-| Project name | `midnature-website` (it must match exactly) |
-| Production branch | `main` |
+| Git branch (production) | `main` |
 | Build command | `npx opennextjs-cloudflare build` |
 | Deploy command | `npx opennextjs-cloudflare deploy` |
-| Command for other branches | `npx opennextjs-cloudflare upload` |
+| Enable Preview Builds | On |
+| Preview command | `npx wrangler preview` |
 
-3. Open the Worker's **Settings > Variables and Secrets** and add these. Choose the type **Secret** for all except the last two:
+Connecting builds nothing. After that, a push to `launch` (or any other branch) makes a test address, and **a push to `main` publishes the shop**.
+
+The Supabase address and publishable key are public by design and are already in `.env.production`, so you don't have to add them. If you want to set them in Cloudflare too, they belong in **Settings > Build > Build variables and secrets**, named `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+
+**Before launch**, add the live site's own values under **Settings > Variables and secrets > Production**. Choose the type **Secret** for all except the last two:
 
 | Name | Where to find it |
 | --- | --- |
-| `SUPABASE_SECRET_KEY` | Supabase > Project Settings > API Keys: the **secret** key. Needed |
+| `SUPABASE_SECRET_KEY` | As above. Needed |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Step 5 |
 | `RESEND_API_KEY` | Step 6 |
 | `EMAIL_FROM` | Step 6 |
 | `SITE_URL` | Only once you have a domain: your address, no slash at the end |
 
-The Supabase address and publishable key are public by design and are already in `.env.production`.
-
-From now on, every push to `main` goes live by itself. A push to any other branch makes a preview address and leaves the live site alone.
-
-**Check first, open later.** You start on an address ending in `workers.dev`. It is kept out of search engines, so use it as your preview: test everything there before adding your domain.
+**Test addresses** end in `workers.dev`. They are kept out of search engines, but anyone with the link can open them, and they use the real database.
 
 **Your domain:** add the domain to Cloudflare (it shows you which nameservers to set where you bought it). Then the Worker > **Settings > Domains & Routes > Add > Custom domain**. Cloudflare makes the DNS record and the SSL certificate. Check existing DNS records, email ones above all, before you switch nameservers. Then set `SITE_URL`, and update the address in step 2 and in Razorpay.
 

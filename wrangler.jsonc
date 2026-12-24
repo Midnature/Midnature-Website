@@ -13,5 +13,11 @@
   "workers_dev": true,
   "preview_urls": true,
   // Values typed in the Cloudflare dashboard survive a deploy.
-  "keep_vars": true
+  "keep_vars": true,
+  // Test addresses for branches other than main. They don't share the live site's secrets or its nightly clock:
+  // give them their own under Settings > Variables and secrets > Previews Base.
+  "previews": {
+    "version_metadata": { "binding": "CF_VERSION_METADATA" },
+    "observability": { "enabled": true }
+  }
 }

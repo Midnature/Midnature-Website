@@ -8,7 +8,7 @@
     "build:worker": "opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && wrangler dev",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "upload": "opennextjs-cloudflare build && wrangler preview",
     "lint": "eslint src worker",
     "typecheck": "tsc --noEmit"
   },
