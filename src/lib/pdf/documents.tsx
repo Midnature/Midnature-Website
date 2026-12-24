@@ -67,7 +67,7 @@ function A4({ doc }: { doc: Doc }) {
           <Text style={s.title}>{d.title}</Text>
           <Text style={s.bold}>{doc.number}</Text>
           <Text>{date(doc.issued_at)}</Text>
-          <Text style={s.muted}>Order {d.order_number}, {date(d.order_date)}</Text>
+          {d.offline ? <Text style={s.muted}>Sold in person</Text> : <Text style={s.muted}>Order {d.order_number}, {date(d.order_date)}</Text>}
           {credit && <Text style={s.muted}>Against invoice {d.invoice_number}, {date(d.invoice_date)}</Text>}
         </View>
       </View>
@@ -77,11 +77,11 @@ function A4({ doc }: { doc: Doc }) {
         </View>
       )}
       <View style={{ marginVertical: 14, borderBottomWidth: 1.25, borderColor: "#c49a45" }} />
-      <Text style={s.muted}>{credit ? "Credited to" : "Billed and delivered to"}</Text>
+      <Text style={s.muted}>{credit ? "Credited to" : d.offline ? "Billed to" : "Billed and delivered to"}</Text>
       {d.buyer.business && <Text style={s.bold}>{d.buyer.business}</Text>}
       <Text style={s.bold}>{d.buyer.full_name}</Text>
       {party(d.buyer).map((t) => <Text key={t}>{t}</Text>)}
-      <Text style={s.muted}>{d.buyer.phone}   {d.buyer.email}</Text>
+      <Text style={s.muted}>{[d.buyer.phone, d.buyer.email].filter(Boolean).join("   ")}</Text>
       {gst && d.buyer.gstin && <Text>GSTIN {d.buyer.gstin}</Text>}
       {gst && <Text style={s.muted}>Place of supply: {d.buyer.state} ({d.buyer.state_code}). Reverse charge: No.</Text>}
 
@@ -122,7 +122,8 @@ function A4({ doc }: { doc: Doc }) {
                 </>
               )}
               {credit && d.reason && <Text style={{ marginTop: gst ? 8 : 0 }}>Reason: {d.reason}</Text>}
-              {!credit && <Text style={[s.muted, { marginTop: gst ? 8 : 0 }]}>Payment: {method(d.payment_method)}</Text>}
+              {!credit && <Text style={[s.muted, { marginTop: gst ? 8 : 0 }]}>Payment: {method(d.payment_method)}{d.offline && d.reference ? `, ${d.reference}` : ""}</Text>}
+              {d.note && <Text style={s.muted}>Note: {d.note}</Text>}
             </View>
             <View style={{ width: "38%" }}>
               {(credit
@@ -130,7 +131,7 @@ function A4({ doc }: { doc: Doc }) {
                 : [
                     ["Items", money(d.subtotal)],
                     ...(d.discount ? [[`Discount${d.coupon_code ? ` (${d.coupon_code})` : ""}`, "-" + money(d.discount)]] : []),
-                    ["Delivery", d.shipping ? money(d.shipping) : "Free"],
+                    ...(d.offline ? [] : [["Delivery", d.shipping ? money(d.shipping) : "Free"]]),
                     ...(gst ? [[d.gst_included ? "GST included" : "GST", money(d.tax)]] : []),
                   ]
               ).map(([k, v]) => <View key={k} style={[s.between, { paddingVertical: 1.5 }]}><Text style={s.muted}>{k}</Text><Text>{v}</Text></View>)}
@@ -177,8 +178,8 @@ function Thermal({ doc }: { doc: Doc }) {
       </View>
       <Dash />
       <Line k={doc.number} v={date(doc.issued_at)} />
-      <Line k={`Order ${d.order_number}`} v="" />
-      <Line k={d.buyer.full_name} v={d.buyer.phone} />
+      {!d.offline && <Line k={`Order ${d.order_number}`} v="" />}
+      <Line k={d.buyer.full_name} v={d.buyer.phone ?? ""} />
       {d.gst && d.buyer.gstin && <Line k={`GSTIN ${d.buyer.gstin}`} v="" />}
       <Dash />
       {doc.kind === "receipt" ? (
@@ -201,7 +202,7 @@ function Thermal({ doc }: { doc: Doc }) {
             <>
               <Line k="Items" v={money(d.subtotal)} />
               {!!d.discount && <Line k={`Discount${d.coupon_code ? ` ${d.coupon_code}` : ""}`} v={"-" + money(d.discount)} />}
-              <Line k="Delivery" v={d.shipping ? money(d.shipping) : "Free"} />
+              {!d.offline && <Line k="Delivery" v={d.shipping ? money(d.shipping) : "Free"} />}
             </>
           )}
           {d.gst && taxRows(doc).filter((t) => t.tax).map((t) =>
@@ -217,6 +218,7 @@ function Thermal({ doc }: { doc: Doc }) {
           <Text>{doc.kind === "credit_note" ? `Against invoice ${d.invoice_number}` : `Payment: ${method(d.payment_method)}`}</Text>
         </>
       )}
+      {d.note && <Text>Note: {d.note}</Text>}
       {d.footer && <Text style={{ textAlign: "center", marginTop: 8 }}>{d.footer}</Text>}
     </Page>
   );

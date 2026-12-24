@@ -11,7 +11,9 @@ export function NotifyMe({ productId, name, out }: { productId: string; name: st
   return (
     <form action={run}>
       <input type="hidden" name="product_id" value={productId} />
-      <label className="text-sm font-medium">Email<input autoFocus className="field mt-1 rounded-xl" type="email" name="email" required autoComplete="email" /></label>
+      <label className="block text-sm font-medium">Email<input autoFocus className="field mt-1 rounded-xl" type="email" name="email" required maxLength={200} autoComplete="email" /></label>
+      <label className="mt-2 block text-sm font-medium">Phone <span className="font-normal text-muted">(optional)</span><input className="field mt-1 rounded-xl" type="tel" inputMode="tel" name="phone" maxLength={16} autoComplete="tel" /></label>
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <Submit className="pill-green mt-2 min-h-11! w-full">{out ? "Tell me when it's back" : "Tell me when it launches"}</Submit>
       {state?.error && <p role="alert" className="mt-2 text-sm text-bad">{state.error}</p>}
     </form>

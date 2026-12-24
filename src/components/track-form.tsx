@@ -5,6 +5,7 @@ import { trackOrder } from "@/app/(store)/actions";
 import { PrintButton } from "@/components/admin/print";
 import { FileLink } from "@/components/file-link";
 import { Field, Notice, Submit } from "@/components/form";
+import Link from "@/components/link";
 import { Timeline, Tracking, statusLabel } from "@/components/order-parts";
 
 /** Print and download, for whoever the server gave a pass to. */
@@ -29,6 +30,7 @@ export function TrackForm({ number = "" }: { number?: string }) {
           <ul className="text-sm">{o.items.map((i) => <li key={i}>{i}</li>)}</ul>
           <Tracking order={o} /><Timeline events={o.events} />
           {o.bill && <BillButtons order={o.id} pass={o.bill} />}
+          {o.bill && o.status === "delivered" && <Link href={`/order/${o.id}?k=${encodeURIComponent(o.bill)}`} className="pill-gold">Write a review</Link>}
         </section>
       )}
     </>

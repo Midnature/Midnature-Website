@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { canStart, startBackup } from "@/lib/backups";
+import { tellWaiting } from "@/lib/notify";
 import { serviceClient } from "@/lib/supabase/service";
 
 /** Run by worker/index.ts at 1 am India time, never over the internet: frees unpaid orders, places club deliveries that are due, and saves last month's report if it isn't there yet. */
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
   const existing = await db.from("monthly_reports").select("month").eq("month", month).maybeSingle();
   const made = existing.data ? null : await db.rpc("generate_monthly_report", { p_month: month });
+  const told = await tellWaiting().catch((e) => { console.error("Alerts not sent", e); return null; });
   // Last, so the backup includes tonight's changes. A spare clock at GitHub covers for this one.
   const backup = canStart() ? await startBackup("daily", "schedule") : "not connected";
   if (backup) console.error("Daily backup not started:", backup);
@@ -23,5 +25,5 @@ export async function GET(request: Request) {
     console.error("Nightly job failed", error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-  return Response.json({ expired: expired.data, club_orders: club.data, report: made ? month : "already saved", backup: backup ?? "started" });
+  return Response.json({ expired: expired.data, club_orders: club.data, report: made ? month : "already saved", alerts: told?.sent ?? 0, backup: backup ?? "started" });
 }

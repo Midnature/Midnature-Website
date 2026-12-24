@@ -59,7 +59,7 @@ export async function startLookup(s: Session, orderNumber: string, phone: string
       const { error } = await db.from("chat_codes").insert({ session_id: s.id, order_id: o.id, code_hash: fingerprint(s.id, code) });
       if (error) throw new Error(error.message);
       // Sent after we answer, so how long we take doesn't give a match away.
-      after(() => sendEmail({ to: o.email, subject: `${code} is your MIDNATURE code`, text: `Your code to see order ${o.order_number} in our chat is:\n\n${code}\n\nIt works for 10 minutes. If you didn't ask for it, ignore this email. We'll never call or message you to ask for this code.\n\nMIDNATURE` }));
+      after(() => sendEmail({ kind: "order-code", to: o.email, subject: `${code} is your MIDNATURE code`, text: `Your code to see order ${o.order_number} in our chat is:\n\n${code}\n\nIt works for 10 minutes. If you didn't ask for it, ignore this email. We'll never call or message you to ask for this code.\n\nMIDNATURE` }));
     }
   }
   return { text: "Thank you. If those details match an order, we've just emailed a 6-digit code to the address used for it. Enter it below to see the order.", cards: [{ type: "code" }] };

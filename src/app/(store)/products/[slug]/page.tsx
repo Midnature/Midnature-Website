@@ -5,9 +5,9 @@ import { NotifyMe } from "@/components/small-forms";
 import { Page } from "@/components/page";
 import { ProductCard, Stars } from "@/components/product-card";
 import { ProductBuy, ProductGallery } from "@/components/product-detail";
+import { ReviewCard } from "@/components/review-card";
 import { getProduct, getProducts, getReviews } from "@/lib/catalog";
 import { siteUrl } from "@/lib/env";
-import { date } from "@/lib/format";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: Props) {
       </div>
       {reviews.length > 0 && (
         <section id="reviews" className="mt-14 scroll-mt-32 sm:mt-20"><h2 className="h-section">Reviews from buyers</h2>
-          <ul className="mt-4 grid gap-6 sm:grid-cols-2">{reviews.map((r) => <li key={r.id} className="card p-6"><p className="font-bold text-honey">{r.rating} out of 5</p><p className="mt-1">{r.body}</p><p className="mt-2 text-sm text-muted">{r.display_name}, {date(r.created_at)}</p></li>)}</ul>
+          <ul className="mt-4 grid gap-6 sm:grid-cols-2">{reviews.map((r) => <li key={r.id}><ReviewCard r={r} /></li>)}</ul>
         </section>
       )}
       {more.length > 0 && <section className="mt-14 sm:mt-20"><h2 className="h-section mb-6 sm:mb-8">More from the harvest</h2><ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:gap-7 xl:grid-cols-4">{more.map((x) => <li key={x.id}><ProductCard product={x} /></li>)}</ul></section>}

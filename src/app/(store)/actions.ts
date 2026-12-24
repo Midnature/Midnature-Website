@@ -1,10 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { addressSchema, firstIssue } from "@/lib/checkout";
-import { billPass, rememberOrder } from "@/lib/order-access";
+import { confirmAlert, readStop } from "@/lib/notify";
+import { cleanJpeg, dropPhoto, savePhoto } from "@/lib/review-photo";
+import { billPass, rememberOrder, mayOpenBill } from "@/lib/order-access";
 import { orderingOpen } from "@/lib/ordering";
 import { PREVIEW_MESSAGE } from "@/lib/preview-message";
 import { dbMessage, withinLimit, type FormState } from "@/lib/server-utils";
@@ -98,13 +101,29 @@ export async function addressAction(_: FormState, f: FormData): Promise<FormStat
   return null;
 }
 
+/** For anyone who can show the order is theirs, guests included. The database checks that it was delivered, holds this
+    product and hasn't been reviewed. */
 export async function sendReview(_: FormState, f: FormData): Promise<FormState> {
-  const { user, db } = await me();
-  const d = z.object({ product_id: z.uuid(), display_name: z.string().trim().min(2, "Enter the name to show").max(60), rating: z.coerce.number().int().min(1, "Choose a rating").max(5), body: z.string().trim().min(10, "Write at least a sentence").max(1500) }).safeParse(Object.fromEntries(f));
+  const t = (k: string) => String(f.get(k) ?? "").trim();
+  const d = z.object({ order: z.uuid(), product: z.uuid(), name: z.string().min(2, "Enter the name to show").max(60), location: z.string().max(60).refine((v) => v.length !== 1, "Check the city"), rating: z.coerce.number("Choose a rating").int().min(1, "Choose a rating").max(5), body: z.string().min(10, "Write at least a sentence").max(1500) })
+    .safeParse({ order: t("order_id"), product: t("product_id"), name: t("display_name"), location: t("location"), rating: t("rating"), body: t("body") });
   if (!d.success) return { error: firstIssue(d.error) };
-  const { error } = await db.from("reviews").insert({ ...d.data, user_id: user.id });
-  if (error?.code === "23505") return { error: "You've already reviewed this product." };
-  return error ? { error: dbMessage(error) } : { ok: "Thank you. Your review will appear once we've checked it." };
+  if (!(await withinLimit("review", 10, 3600))) return { error: "Too many tries. Try again in an hour." };
+  const db = serviceClient(), { data: o } = await db.from("orders").select("id, user_id, status").eq("id", d.data.order).maybeSingle();
+  if (!o || !(await mayOpenBill(o, t("k")))) return { error: "Open the order from your account or with its phone number first." };
+  const photo = f.get("photo");
+  let saved: Awaited<ReturnType<typeof savePhoto>> = null;
+  if (photo instanceof File && photo.size) {
+    if (o.status !== "delivered") return { error: "You can review a product once it has been delivered" };
+    const clean = photo.size <= 800 * 1024 ? cleanJpeg(Buffer.from(await photo.arrayBuffer())) : null;
+    if (!clean) return { error: "That picture couldn't be read. Try another one." };
+    saved = await savePhoto(clean);
+    if (!saved) return { error: "The photo didn't upload. Try again, or send the review without it." };
+  }
+  const { error } = await db.rpc("submit_review", { p_order: o.id, p_product: d.data.product, p_name: d.data.name, p_location: d.data.location, p_rating: d.data.rating, p_body: d.data.body, p_image: saved?.url ?? "" });
+  if (!error) return { ok: "Thank you. Your review will appear once we've checked it." };
+  if (saved) await dropPhoto(saved.path);
+  return { error: error.code === "23505" ? "You've already reviewed this product" : dbMessage(error) };
 }
 
 export async function joinNewsletter(_: FormState, f: FormData): Promise<FormState> {
@@ -116,11 +135,22 @@ export async function joinNewsletter(_: FormState, f: FormData): Promise<FormSta
 }
 
 export async function notifyMe(_: FormState, f: FormData): Promise<FormState> {
-  const d = z.object({ product_id: z.uuid(), email: z.email("Enter a valid email address").max(200) }).safeParse({ product_id: f.get("product_id"), email: String(f.get("email") ?? "").trim().toLowerCase() });
+  if (f.get("website")) return { ok: "You're on the list." }; // only bots fill this hidden box
+  const d = z.object({ product_id: z.uuid(), email: z.email("Enter a valid email address").max(200), phone: z.string().transform(tenDigits).pipe(z.string().regex(/^([6-9]\d{9})?$/, "Enter a 10-digit mobile number, or leave it empty")) }).safeParse({ product_id: f.get("product_id"), email: String(f.get("email") ?? "").trim().toLowerCase(), phone: String(f.get("phone") ?? "") });
   if (!d.success) return { error: firstIssue(d.error) };
   if (!(await withinLimit("notify", 12, 3600))) return { error: "Too many tries. Try again in an hour." };
-  const { error } = await serviceClient().from("product_alerts").upsert(d.data, { ignoreDuplicates: true });
-  return error ? { error: dbMessage(error) } : { ok: "Noted. We'll email you." };
+  const { data, error } = await serviceClient().rpc("save_product_alert", { p_product: d.data.product_id, p_email: d.data.email, p_phone: d.data.phone });
+  if (error) return { error: dbMessage(error) };
+  if (data === "already") return { ok: "You're already on the list for this one. We'll let you know." };
+  after(() => confirmAlert(d.data.product_id, d.data.email));
+  return { ok: "You're on the list. We'll let you know as soon as it's here." };
+}
+
+export async function stopAlert(_: FormState, f: FormData): Promise<FormState> {
+  const a = readStop(f.get("a"));
+  if (!a) return { error: "This link isn't complete. Open it again from the email." };
+  const { error } = await serviceClient().from("product_alerts").delete().eq("product_id", a.product).eq("email", a.email);
+  return error ? { error: dbMessage(error) } : { ok: "Done. You won't hear from us about this product." };
 }
 
 export async function joinClub(_: FormState, f: FormData): Promise<FormState> {

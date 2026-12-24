@@ -1,20 +1,21 @@
-import { saveBusiness, saveGst, saveStore } from "../actions";
+import { saveBusiness, saveGst, saveStore, testEmail } from "../actions";
 import { ActionForm, Field, Submit } from "@/components/form";
 import { Badge, PageHead, Panel } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { orderingAllowedHere, orderingOpen } from "@/lib/ordering";
-import { fromPaise } from "@/lib/format";
+import { emailBy, emailFrom } from "@/lib/email";
+import { dateTime, fromPaise, label } from "@/lib/format";
 import { must } from "@/lib/must";
 import { STATES } from "@/lib/states";
 
 export const metadata = { title: "Settings and GST" };
 export default async function Settings() {
   const { supabase: db } = await requireAdmin();
-  const [s, b] = await Promise.all([db.from("store_settings").select("*").single().then(must), db.from("business_settings").select("*").single().then(must)]);
+  const [s, b, mails] = await Promise.all([db.from("store_settings").select("*").single().then(must), db.from("business_settings").select("*").single().then(must), db.from("email_log").select("id, at, kind, recipient, status, detail").order("id", { ascending: false }).limit(8).then(must)]);
   const open = await orderingOpen();
   const checks: [string, boolean, string][] = [
     ["Razorpay keys", !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET), process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test") ? "Test mode: no real money moves" : "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET"],
-    ["Razorpay webhook", !!process.env.RAZORPAY_WEBHOOK_SECRET, "RAZORPAY_WEBHOOK_SECRET"], ["Email for order codes and support", !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), "RESEND_API_KEY and EMAIL_FROM"], ["Site address", !!process.env.SITE_URL && !/localhost|workers\.dev/.test(process.env.SITE_URL), "SITE_URL, once you have a domain"],
+    ["Razorpay webhook", !!process.env.RAZORPAY_WEBHOOK_SECRET, "RAZORPAY_WEBHOOK_SECRET"], ["Site address", !!process.env.SITE_URL && !/localhost|workers\.dev/.test(process.env.SITE_URL), "SITE_URL, once you have a domain"],
   ];
   const f = (label: string, name: string, value: string | null, rest: object = {}, hint?: string) => <Field label={label} hint={hint}><input className="field" name={name} defaultValue={value ?? ""} {...rest} /></Field>;
   return (
@@ -27,6 +28,10 @@ export default async function Settings() {
         <Panel title="GST" action={<Badge value={b.gst_enabled ? "active" : "off"}>{b.gst_enabled ? "On" : "Off"}</Badge>}><p className="mb-4 text-sm text-muted">Off: orders carry no GST and invoices don&apos;t mention it. On: CGST and SGST (or UTGST) are used within your state, IGST for other states. Changing this only affects new orders.</p>
           <ActionForm action={saveGst}><label className="flex items-center gap-2 font-medium"><input type="checkbox" name="gst_enabled" defaultChecked={b.gst_enabled} />Charge GST</label><div className="grid gap-4 sm:grid-cols-2">{f("GSTIN", "gstin", b.gstin, { maxLength: 15, className: "field uppercase" }, "The first two digits are your state's code")}{f("Default GST rate (%)", "default_gst_rate", b.default_gst_rate?.toString() ?? null, { inputMode: "decimal" }, "You can set a different rate on any product")}</div><Field label="Your listed prices"><select className="field" name="pricing" defaultValue={b.prices_include_gst ? "inclusive" : "exclusive"}><option value="inclusive">Already include GST</option><option value="exclusive">Don&apos;t include GST: add it at checkout</option></select></Field><p className="text-xs text-muted">Confirm rates and HSN codes with your accountant. Delivery is taxed at the highest rate in each order. MRP must include all taxes by law, so “already include” suits most shops. This site doesn&apos;t file GST returns.</p><Submit>Save GST settings</Submit></ActionForm></Panel>
         <Panel title="Shop, delivery and contact"><ActionForm action={saveStore}><div className="grid gap-4 sm:grid-cols-2">{f("Delivery fee (₹)", "shipping_fee", fromPaise(s.shipping_fee_paise), { inputMode: "decimal" })}{f("Free delivery from (₹)", "free_over", fromPaise(s.free_shipping_over_paise), { inputMode: "decimal" }, "Empty for never")}{f("Support email", "support_email", s.support_email, { type: "email" })}{f("Support phone", "support_phone", s.support_phone)}{f("Instagram link", "instagram_url", s.instagram_url, { type: "url" }, "The Instagram section shows once this is set")}{f("Flower seeds shared", "seeds_shared", s.seeds_shared?.toString() ?? null, { type: "number", min: 0 }, "Your real count. Empty hides it.")}</div><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="cod_enabled" defaultChecked={s.cod_enabled} /><span>Accept cash on delivery from active Harvest Club members<span className="block text-xs text-muted">Nobody else is offered it. It has no effect while orders are locked.</span></span></label><Field label="Dispatch note" hint="Shown on Shipping and returns. For example, how soon you send orders."><textarea className="field" name="dispatch_note" rows={2} defaultValue={s.dispatch_note ?? ""} /></Field><Field label="Returns rule" hint="Replaces the standard wording for other returns"><textarea className="field" name="returns_note" rows={2} defaultValue={s.returns_note ?? ""} /></Field><Submit>Save shop settings</Submit></ActionForm></Panel>
+        <Panel title="Email" action={<Badge value={emailBy() ? "active" : "pending"}>{emailBy() ? "Connected" : "Not connected"}</Badge>}>
+          {emailBy() ? <><p className="mb-3 text-sm text-muted">Sent from {emailFrom()} through {emailBy() === "mailbox" ? "your mailbox" : "Resend"}.</p><ActionForm action={testEmail}><Submit className="btn-plain">Send a test to me</Submit></ActionForm></> : <p className="text-sm text-muted">Nothing is being emailed: no order confirmations, bills, alerts or replies. To send from your Gmail address, make an app password in your Google account and add SMTP_USER and SMTP_PASSWORD in Cloudflare. The steps are in docs/SETUP.md.</p>}
+          {mails.length > 0 && <ul className="mt-4 divide-y divide-line border-t border-line text-sm">{mails.map((m) => <li key={m.id} className="flex items-start justify-between gap-3 py-2"><span className="min-w-0 break-words">{label(m.kind.replace(/-/g, " "))} to {m.recipient}<span className="block text-xs text-muted">{dateTime(m.at)}{m.detail && `. ${m.detail}`}</span></span><Badge value={m.status === "sent" ? "active" : "failed"}>{m.status === "sent" ? "Sent" : "Not sent"}</Badge></li>)}</ul>}
+        </Panel>
         <Panel title="Connections"><ul className="space-y-3 text-sm">{checks.map(([n, ok, h]) => <li key={n} className="flex items-start justify-between gap-3"><span>{n}<span className="block text-xs text-muted">{h}</span></span><Badge value={ok ? "active" : "pending"}>{ok ? "Set" : "Missing"}</Badge></li>)}</ul><p className="mt-4 text-xs text-muted">These live in Cloudflare, under your Worker&apos;s Settings, never in the database or the browser.</p></Panel>
       </div></div></>
   );

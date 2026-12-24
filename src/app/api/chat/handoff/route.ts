@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   await say(s.id, "system", `Your request ${t.number} is with our team, along with this chat. ${whenHuman(a.hours, a.reply_note).text} We'll reply here, and by email to ${email} if you've left.`);
   after(async () => {
     const { data: store } = await db.from("store_settings").select("support_email").single();
-    if (store?.support_email) await sendEmail({ to: store.support_email, replyTo: email, subject: `${t.number}: ${name} needs help`, text: `${message}\n\nFrom ${name}, ${email}${phone ? `, ${phone}` : ""}\n\nOpen the chat: ${siteUrl()}/admin/support/${s.id}` });
+    if (store?.support_email) await sendEmail({ kind: "support-request", to: store.support_email, replyTo: email, subject: `${t.number}: ${name} needs help`, text: `${message}\n\nFrom ${name}, ${email}${phone ? `, ${phone}` : ""}\n\nOpen the chat: ${siteUrl()}/admin/support/${s.id}` });
   });
   return Response.json({ ok: true });
 }

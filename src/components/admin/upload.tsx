@@ -6,6 +6,7 @@ import { browserClient } from "@/lib/supabase/browser";
 const RULES: Record<string, { types: string[]; max: number; say: string }> = {
   "product-images": { types: ["image/jpeg", "image/png", "image/webp", "image/avif"], max: 5, say: "JPG, PNG, WebP or AVIF, up to 5 MB" },
   "product-videos": { types: ["video/mp4", "video/webm"], max: 50, say: "MP4 or WebM, up to 50 MB" },
+  "ugc-videos": { types: ["video/mp4", "video/webm"], max: 40, say: "MP4 or WebM, up to 40 MB" },
   "lab-reports": { types: ["application/pdf", "image/jpeg", "image/png", "image/webp"], max: 10, say: "PDF or image, up to 10 MB" },
 };
 export const uploadHint = (bucket: string) => RULES[bucket].say;
@@ -44,6 +45,14 @@ export async function upload(bucket: string, file: File) {
   const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type, cacheControl: "31536000" });
   if (error) throw new Error(`${file.name} didn't upload: ${error.message}`);
   return db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+/** The still picture shown before a video is played. */
+export async function uploadPoster(b: Blob) {
+  const store = browserClient().storage.from("ugc-videos"), path = `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`;
+  const { error } = await store.upload(path, b, { contentType: "image/jpeg", cacheControl: "31536000" });
+  if (error) throw new Error(error.message);
+  return store.getPublicUrl(path).data.publicUrl;
 }
 
 /** One file inside an ordinary form. */

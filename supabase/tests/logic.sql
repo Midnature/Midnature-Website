@@ -72,7 +72,7 @@ select pg_temp.fails($q$select public.admin_receive_stock('30000000-0000-0000-00
 select pg_temp.fails($q$select public.admin_report('2026-01-01', '2026-02-01', array['summary'])$q$, 'customer opens reports', 'admin access');
 select pg_temp.fails($q$select public.generate_monthly_report(null)$q$, 'customer generates reports', 'admin access');
 select pg_temp.fails($q$insert into public.orders (order_number) values ('x')$q$, 'customer writes an order directly', 'denied');
-select pg_temp.fails($q$insert into public.reviews (user_id, product_id, display_name, rating, body) values (auth.uid(), '20000000-0000-0000-0000-000000000001', 'Asha', 5, 'Lovely lovely honey')$q$, 'review without buying', 'row-level');
+select pg_temp.fails($q$insert into public.reviews (user_id, product_id, display_name, rating, body) values (auth.uid(), '20000000-0000-0000-0000-000000000001', 'Asha', 5, 'Lovely lovely honey')$q$, 'review written straight to the table', 'denied');
 update public.products set name = 'hacked'; 
 select pg_temp.server();
 select pg_temp.ok((select count(*) = 0 from public.products where name = 'hacked'), 'customer product edits do nothing');
@@ -300,6 +300,107 @@ select pg_temp.ok(public.claim_guest_orders() = 1, 'the proven owner gets it');
 select pg_temp.ok((select count(*) = 1 from public.orders where razorpay_order_id = 'order_T1'), 'and can now see it');
 select pg_temp.act(null);
 select pg_temp.fails('select public.claim_guest_orders()', 'a visitor claims orders', 'denied');
+select pg_temp.server();
+
+-- ---- offline bills
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000001","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}]}')$q$, 'a customer makes an offline bill', 'admin access');
+select pg_temp.ok((select count(*) = 0 from public.offline_bills), 'a customer sees no offline bills');
+select pg_temp.fails($q$insert into public.offline_bills (id) values (gen_random_uuid())$q$, 'nobody writes one by hand', 'denied');
+select pg_temp.act(null);
+select pg_temp.fails('select * from public.offline_bills', 'a visitor reads offline bills', 'denied');
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000001","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}]}');
+select pg_temp.ok((select total_paise = 84800 and tax_paise = 0 and not gst_applied and data ->> 'title' = 'Bill' and number like 'MNS/%/00001' and data #> '{seller,gstin}' is null from public.offline_bills where id = '50000000-0000-0000-0000-000000000001'), 'no GST: 2 x 399 + 50 = 848, own number series, no GSTIN');
+select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000001","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}]}');
+select pg_temp.ok((select count(*) = 1 from public.offline_bills), 'pressing the button twice makes one bill');
+select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000002","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}],"gst":true,"gst_included":true,"discount_kind":"percent","discount_value":10,"total":1}');
+select pg_temp.ok((select total_paise = 76320 and tax_paise = 3420 + 686 and data ->> 'title' = 'Tax Invoice' and taxable_paise + tax_paise = total_paise from public.offline_bills where id = '50000000-0000-0000-0000-000000000002'), 'GST inside prices, 10% off spread over items, a made-up total ignored');
+select public.admin_create_offline_bill(replace('{"id":"50000000-0000-0000-0000-000000000003","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}],"gst":true,"gst_included":false,"discount_kind":"fixed","discount_value":4800}', '"state_code":"29"', '"state_code":"27"')::jsonb);
+select pg_temp.ok((select (data ->> 'interstate')::boolean and total_paise = 80000 + tax_paise and (select sum((l ->> 'discount')::int) = 4800 from jsonb_array_elements(data -> 'lines') l) from public.offline_bills where id = '50000000-0000-0000-0000-000000000003'), 'GST added on top, other state is IGST, fixed discount adds up exactly');
+select pg_temp.fails($q$select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000004","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}],"discount_kind":"fixed","discount_value":84800}')$q$, 'a discount of everything', 'something to pay');
+select pg_temp.fails($q$select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000004","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"X","quantity":-2,"unit":100}]}')$q$, 'a negative quantity', 'quantity');
+select pg_temp.fails($q$select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000004","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[]}')$q$, 'an empty bill', 'at least one item');
+select public.admin_create_offline_bill('{"id":"50000000-0000-0000-0000-000000000005","customer":{"name":"Walk In","phone":"9812345678","state_code":"29","state":"Karnataka"},"payment_method":"cash","lines":[{"name":"Acacia honey","label":"250 g","quantity":2,"unit":39900,"rate":5},{"name":"Gift wrap","quantity":1,"unit":5000,"rate":18}],"replaces":"50000000-0000-0000-0000-000000000001"}');
+select pg_temp.ok((select status = 'cancelled' and cancel_reason like 'Corrected by MNS/%' from public.offline_bills where id = '50000000-0000-0000-0000-000000000001'), 'a correction cancels the old bill and says so');
+select public.admin_update_offline_bill('50000000-0000-0000-0000-000000000002', 'unpaid', null, null);
+select public.admin_update_offline_bill('50000000-0000-0000-0000-000000000002', 'paid', 'upi', 'UTR1');
+select pg_temp.ok((select payment_status = 'paid' and payment_method = 'upi' from public.offline_bills where id = '50000000-0000-0000-0000-000000000002'), 'payment can be recorded');
+select pg_temp.fails($q$select public.admin_update_offline_bill('50000000-0000-0000-0000-000000000001', 'paid', 'upi', '')$q$, 'a cancelled bill cannot be paid', 'already cancelled');
+select pg_temp.server();
+select pg_temp.fails($q$update public.offline_bills set total_paise = 1 where id = '50000000-0000-0000-0000-000000000002'$q$, 'an issued bill is edited', 'cannot be changed');
+select pg_temp.fails($q$delete from public.offline_bills$q$, 'an issued bill is deleted', 'cannot be deleted');
+select pg_temp.ok((select count(*) = 0 from public.documents where number like 'MNS/%') and (select count(*) = 0 from public.orders where order_number like 'MNS%'), 'offline bills stay out of online orders and invoices');
+
+-- ---- a membership that has ended
+update public.club_members set status = 'active', ends_on = private.ist_date(now()) where user_id = '00000000-0000-0000-0000-00000000000b' and plan_id = '40000000-0000-0000-0000-0000000000aa';
+select pg_temp.ok(private.cod_member('00000000-0000-0000-0000-00000000000b'), 'COD on the last day of a membership');
+update public.club_members set ends_on = private.ist_date(now()) - 1 where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok(not private.cod_member('00000000-0000-0000-0000-00000000000b'), 'not the day after');
+select pg_temp.ok((select public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', 'CLUB15', '00000000-0000-0000-0000-00000000000b', null, null, null) ->> 'coupon_error' like '%members%'), 'nor the member coupon');
+update public.club_members set next_order_on = current_date - 1 where user_id = '00000000-0000-0000-0000-00000000000b';
+select public.run_club_orders();
+select pg_temp.ok((select next_order_on = current_date - 1 and last_problem is null from public.club_members where user_id = '00000000-0000-0000-0000-00000000000b'), 'and no more deliveries are ordered');
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$select public.admin_set_member_end((select id from public.club_members limit 1), '2099-01-01')$q$, 'a member extends their own plan', 'admin access');
+select pg_temp.fails($q$update public.club_members set ends_on = null$q$, 'or edits it directly', 'denied');
+
+-- ---- Notify Me
+select pg_temp.server();
+update public.products set archived_at = null, status = 'active' where id in ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002');
+select pg_temp.ok(public.save_product_alert('20000000-0000-0000-0000-000000000001', 'Ask@Test.in', '9812345678') = 'new', 'alert saved with a phone number');
+select pg_temp.ok(public.save_product_alert('20000000-0000-0000-0000-000000000001', 'ask@test.in', '') = 'already', 'asking twice makes one entry');
+select pg_temp.ok((select count(*) = 1 and max(phone) = '9812345678' from public.product_alerts where email = 'ask@test.in'), 'and keeps the phone number');
+select pg_temp.fails($q$select public.save_product_alert('20000000-0000-0000-0000-000000000003', 'ask@test.in', '')$q$, 'an alert for a hidden product', 'shop any more');
+select pg_temp.fails($q$insert into public.product_alerts (product_id, email, phone) values ('20000000-0000-0000-0000-000000000002', 'x@y.in', '12345')$q$, 'a phone number that is not one', 'check constraint');
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.ok((select count(*) = 0 from public.product_alerts) and (select count(*) = 0 from public.email_log), 'customers cannot read subscribers or the email log');
+
+-- ---- reviews
+select pg_temp.server();
+create temp table rv as select o.id, i.product_id from public.orders o join public.order_items i on i.order_id = o.id where i.quantity > i.refunded_quantity and i.product_id is not null and o.razorpay_order_id = 'order_T1' limit 1;
+update public.orders set status = 'shipped' where id = (select id from rv);
+grant all on rv to authenticated;
+select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'a review before delivery', 'once it has been delivered');
+update public.orders set status = 'delivered' where id = (select id from rv);
+select pg_temp.fails($q$select public.submit_review((select id from rv), '20000000-0000-0000-0000-000000000003', 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'a review of something not bought', 'part of this order');
+select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 6, 'Lovely lovely honey', '')$q$, 'six stars', 'check constraint');
+select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', 'Pune', 5, 'Lovely lovely honey', '');
+select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'the same review again', 'already reviewed');
+select pg_temp.act(null);
+select pg_temp.ok((select count(*) = 0 from public.reviews where display_name = 'Ravi'), 'hidden until approved');
+select pg_temp.fails('select user_id from public.reviews', 'visitors see who wrote it', 'denied');
+select pg_temp.fails($q$select public.submit_review(null, null, '', '', 1, '', '')$q$, 'a visitor calls it directly', 'denied');
+
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails('select public.admin_reviews()', 'a customer opens the review desk', 'admin access');
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select pg_temp.ok((select count(*) >= 1 from jsonb_array_elements(public.admin_reviews()) r where r ->> 'display_name' = 'Ravi' and r #>> '{order,order_number}' is not null), 'the admin sees which order a review came from');
+update public.reviews set status = 'spam' where display_name = 'Ravi';
+select pg_temp.act(null);
+select pg_temp.ok((select count(*) = 0 from public.reviews where display_name = 'Ravi'), 'spam stays hidden');
+
+-- ---- UGC videos
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$insert into public.ugc_videos (title, video_url, duration_seconds) values ('Mine', 'x', 5)$q$, 'a customer adds a video', 'row-level');
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select pg_temp.fails($q$insert into public.ugc_videos (title, video_url, duration_seconds) values ('Long', 'x', 61)$q$, 'a video over 60 seconds', 'check constraint');
+insert into public.ugc_videos (title, video_url, duration_seconds, is_active) select 'V' || g || ' film', 'x', 20, g > 1 from generate_series(1, 10) g;
+select pg_temp.fails($q$insert into public.ugc_videos (title, video_url, duration_seconds) values ('Eleventh', 'x', 5)$q$, 'an eleventh video', 'up to 10');
+select pg_temp.act(null);
+select pg_temp.ok((select count(*) = 9 from public.ugc_videos), 'visitors see only the ones switched on');
+
+-- ---- welcome offer
+select pg_temp.ok(public.welcome_offer() is null, 'no offer until it is set up');
+select pg_temp.server();
+insert into public.coupons (code, kind, value, first_order_only) values ('WELCOMEX', 'percent', 10, true);
+update public.store_settings set welcome_enabled = true, welcome_code = 'WELCOMEX';
+select pg_temp.act(null);
+select pg_temp.ok(public.welcome_offer() ->> 'percent' = '10', 'shown once a real first-order coupon stands behind it');
+select pg_temp.server();
+update public.coupons set is_active = false where code = 'WELCOMEX';
+select pg_temp.act(null);
+select pg_temp.ok(public.welcome_offer() is null, 'gone the moment the coupon is off');
 select pg_temp.server();
 
 rollback;

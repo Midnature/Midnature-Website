@@ -2,13 +2,13 @@ import { FileLink } from "@/components/file-link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { sendReview } from "../../../actions";
-import { ActionForm, Field, Submit } from "@/components/form";
+import { ReviewForms } from "@/components/review-form";
 import { OrderSummary, Timeline, Tracking, statusLabel } from "@/components/order-parts";
 import { Page } from "@/components/page";
 import { PageHead, Panel } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { date, label, method } from "@/lib/format";
+import { serviceClient } from "@/lib/supabase/service";
 
 export const metadata: Metadata = { title: "Order", robots: { index: false } };
 export default async function AccountOrder({ params }: { params: Promise<{ id: string }> }) {
@@ -19,13 +19,15 @@ export default async function AccountOrder({ params }: { params: Promise<{ id: s
   if (!o) notFound();
   const a = o.shipping_address;
   const products = [...new Map(o.order_items.filter((i: { product_id: string }) => i.product_id).map((i: { product_id: string; product_name: string }) => [i.product_id, i.product_name])).entries()] as [string, string][];
+  const { data: said } = o.status === "delivered" ? await serviceClient().from("reviews").select("product_id").or(`order_id.eq.${o.id},user_id.eq.${user.id}`) : { data: [] };
+  const done = (said ?? []).map((r) => r.product_id as string);
   return (
     <Page>
       <PageHead title={statusLabel(o.status)} back={{ href: "/account", label: "Your account" }} />
       <p className="mb-6 text-muted">Order {o.order_number}, {date(o.created_at)}, {method(o.payment_method)}</p>
       <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
         <div className="space-y-6"><Panel title="Items"><OrderSummary items={o.order_items} order={o} /></Panel>
-          {o.status === "delivered" && products.map(([pid, name]) => <Panel key={pid} title={`Review ${name}`}><ActionForm action={sendReview} resetOnOk><input type="hidden" name="product_id" value={pid} /><div className="grid grid-cols-2 gap-4"><Field label="Rating"><select className="field" name="rating" required defaultValue=""><option value="">Choose</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} out of 5</option>)}</select></Field><Field label="Name to show"><input className="field" name="display_name" required maxLength={60} /></Field></div><Field label="Your review"><textarea className="field" name="body" rows={3} required minLength={10} maxLength={1500} /></Field><Submit>Send review</Submit></ActionForm></Panel>)}
+          {o.status === "delivered" && products.length > 0 && <Panel title="Write a review"><ReviewForms order={o.id} products={products} done={done} /></Panel>}
         </div>
         <div className="space-y-6">
           <Panel title="Progress"><div className="space-y-3"><Tracking order={o} /><Timeline events={o.order_events.sort((x: { id: number }, y: { id: number }) => x.id - y.id)} /></div></Panel>

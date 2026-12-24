@@ -6,7 +6,7 @@ import { Page } from "@/components/page";
 import { ActionForm, Field, Submit } from "@/components/form";
 import { Badge, Empty, Panel } from "@/components/ui";
 import { isAdmin, requireUser } from "@/lib/auth";
-import { date, rupees } from "@/lib/format";
+import { date, rupees, today } from "@/lib/format";
 import { STATES } from "@/lib/states";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -18,7 +18,7 @@ export default async function Account() {
     db.from("addresses").select("*").eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at"),
     db.from("orders").select("id, order_number, created_at, status, total_paise").eq("user_id", user.id).neq("status", "expired").order("created_at", { ascending: false }).limit(100),
     isAdmin(),
-    db.from("club_members").select("id, status, next_order_on, plan:club_plans(name)").eq("user_id", user.id).neq("status", "cancelled").order("created_at"),
+    db.from("club_members").select("id, status, next_order_on, ends_on, plan:club_plans(name)").eq("user_id", user.id).neq("status", "cancelled").order("created_at"),
   ]);
   return (
     <Page><div className="space-y-8">
@@ -27,7 +27,7 @@ export default async function Account() {
       <Panel title="Orders" flush>
         {orders.data?.length ? <table className="table-x"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th className="num">Total</th></tr></thead><tbody>{orders.data.map((o) => <tr key={o.id}><td><Link className="link" href={`/account/orders/${o.id}`}>{o.order_number}</Link></td><td>{date(o.created_at)}</td><td><Badge value={o.status} /></td><td className="num">{rupees(o.total_paise)}</td></tr>)}</tbody></table> : <Empty>No orders yet. <Link href="/shop" className="link">Shop honey and ghee</Link></Empty>}
       </Panel>
-      {!!club.data?.length && <Panel title="Harvest Club"><ul className="divide-y divide-line">{(club.data as unknown as { id: string; status: string; next_order_on: string; plan: { name: string } | null }[]).map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold">{m.plan?.name ?? "Your plan"} <Badge value={m.status} /></p><p className="text-sm text-muted">{m.status === "active" ? `Next delivery is ordered on ${date(m.next_order_on)}` : "No deliveries while paused"}</p></div>
+      {!!club.data?.length && <Panel title="Harvest Club"><ul className="divide-y divide-line">{(club.data as unknown as { id: string; status: string; next_order_on: string; ends_on: string | null; plan: { name: string } | null }[]).map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold">{m.plan?.name ?? "Your plan"} <Badge value={m.status} /></p><p className="text-sm text-muted">{m.ends_on && m.ends_on < today() ? `Ended on ${date(m.ends_on)}` : m.status === "active" ? `Next delivery is ordered on ${date(m.next_order_on)}${m.ends_on ? `. Runs until ${date(m.ends_on)}` : ""}` : "No deliveries while paused"}</p></div>
         <ActionForm action={clubAction} className="flex flex-wrap items-center gap-4 text-sm"><input type="hidden" name="id" value={m.id} />{m.status === "active" ? <><Submit className="link" name="do" value="skip">Skip next</Submit><Submit className="link" name="do" value="pause">Pause</Submit></> : <Submit className="link" name="do" value="resume">Resume</Submit>}<Submit className="link text-bad" name="do" value="cancel">Cancel plan</Submit></ActionForm></li>)}</ul></Panel>}
       <div className="grid gap-8 md:grid-cols-2">
         <Panel title="Your details"><ActionForm action={saveProfile}><Field label="Full name"><input className="field" name="full_name" required defaultValue={profile.data?.full_name ?? ""} autoComplete="name" /></Field><Field label="Phone"><input className="field" name="phone" type="tel" defaultValue={profile.data?.phone ?? ""} autoComplete="tel" /></Field><Submit>Save details</Submit></ActionForm></Panel>

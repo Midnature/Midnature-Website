@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
+import { bucketPath } from "@/lib/bucket-path";
 import { contrast } from "@/lib/contrast";
-import { sendEmail } from "@/lib/email";
+import { emailBy, emailFrom, sendEmail } from "@/lib/email";
+import { tellWaiting } from "@/lib/notify";
 import { toPaise } from "@/lib/format";
 import { RazorpayError, createRefund, listRefunds, type RazorpayRefund } from "@/lib/razorpay";
 import { dbMessage, type FormState } from "@/lib/server-utils";
@@ -114,6 +116,56 @@ export async function checkRefund(_: FormState, f: FormData): Promise<FormState>
   } catch (e) {
     return { error: (e as Error).message };
   }
+}
+
+// ------------------------------------------------------- offline bills
+const billSchema = z.object({
+  id: z.uuid(), replaces: z.uuid().nullable(), gst: z.boolean(), gst_included: z.boolean(), discount_kind: z.enum(["none", "percent", "fixed"]), discount_value: z.number().min(0).max(1e9),
+  customer: z.object({
+    name: z.string().trim().min(2, "Enter the customer's name").max(120), phone: z.string().transform((v) => v.replace(/\D/g, "").replace(/^(?:0|91)(?=\d{10}$)/, "")).pipe(z.string().regex(/^(\d{10})?$/, "The phone number should have 10 digits")),
+    email: z.union([z.literal(""), z.email("That email address isn't complete").max(200)]), line1: z.string().max(200), line2: z.string().max(200), city: z.string().max(80), pincode: z.string().regex(/^([1-9]\d{5})?$/, "The PIN code should have 6 digits"),
+    state_code: z.string().refine((v) => !v || stateName(v), "Choose the state"), business: z.string().max(160), gstin: z.string().trim().toUpperCase().regex(/^(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/, "That GSTIN isn't in the right format"),
+  }),
+  payment_method: z.enum(["cash", "upi", "card", "bank_transfer", "other"]), payment_status: z.enum(["paid", "unpaid"]), payment_reference: z.string().max(80), note: z.string().max(300),
+  lines: z.array(z.object({ name: z.string().trim().min(1, "Every item needs a name").max(140), label: z.string().max(60), hsn: z.string().trim().regex(/^(\d{4,8})?$/, "An HSN code has 4 to 8 digits"), quantity: z.number().int().min(1).max(10000), unit: z.number().int().min(0).max(1e8), rate: z.number().min(0).max(100) })).min(1, "Add at least one item").max(60),
+});
+/** The database works out every total again and gives the number. */
+export async function createOfflineBill(input: z.input<typeof billSchema>): Promise<{ id?: string; error?: string }> {
+  const { supabase: db } = await requireAdmin();
+  const d = billSchema.safeParse(input);
+  if (!d.success) return { error: d.error.issues[0].message };
+  const { data, error } = await db.rpc("admin_create_offline_bill", { p: { ...d.data, customer: { ...d.data.customer, state: stateName(d.data.customer.state_code) } } });
+  return error ? { error: dbMessage(error) } : { id: data as string };
+}
+export async function updateOfflineBill(_: FormState, f: FormData): Promise<FormState> {
+  const { supabase: db } = await requireAdmin();
+  const { error } = await db.rpc("admin_update_offline_bill", { p_id: text(f, "id"), p_action: text(f, "do"), p_method: orNull(f, "method"), p_text: text(f, "text") });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/admin/offline-bills", "layout");
+  return { ok: "Updated", at: Date.now() };
+}
+
+// ----------------------------------------------- Notify Me and email
+export async function deleteAlert(_: FormState, f: FormData): Promise<FormState> {
+  const { supabase: db } = await requireAdmin();
+  const { error } = await db.from("product_alerts").delete().eq("product_id", text(f, "product")).eq("email", text(f, "email"));
+  revalidatePath("/admin/notify");
+  return error ? { error: dbMessage(error) } : null;
+}
+export async function tellPeople(_: FormState, f: FormData): Promise<FormState> {
+  await requireAdmin();
+  const r = await tellWaiting(text(f, "product"));
+  revalidatePath("/admin/notify");
+  if (r.why) return { error: r.why };
+  return r.failed ? { error: `${r.sent} sent, ${r.failed} not sent. The reasons are in Settings, under Email.` } : { ok: `${r.sent} emailed`, at: Date.now() };
+}
+/** To the admin's own address, so what they see is what really happened. */
+export async function testEmail(): Promise<FormState> {
+  const { user } = await requireAdmin();
+  if (!emailBy()) return { error: "No email service is connected yet, so nothing was sent." };
+  const ok = await sendEmail({ kind: "test", to: user.email!, subject: "MIDNATURE email is working", text: `Hello,\n\nThis is a test from your website. It was sent from ${emailFrom()}.\n\nMIDNATURE` });
+  revalidatePath("/admin/settings");
+  return ok ? { ok: `Accepted for ${user.email}. Check that it arrives, and look in spam too.`, at: Date.now() } : { error: "It wasn't sent. The reason is in the list below." };
 }
 
 // ------------------------------------------------------------ products
@@ -255,7 +307,74 @@ export const savePlan = async (_: FormState, f: FormData) =>
   });
 export const deletePlan = async (_: FormState, f: FormData) => run("Plan deleted", (db) => db.from("club_plans").delete().eq("id", text(f, "id")));
 export const memberAction = async (_: FormState, f: FormData) => run("Membership updated", (db) => db.rpc("set_club_membership", { p_member: text(f, "id"), p_action: text(f, "do") }));
-export const setReview = async (_: FormState, f: FormData) => run("Done", (db) => (text(f, "do") === "delete" ? db.from("reviews").delete().eq("id", text(f, "id")) : db.from("reviews").update({ status: text(f, "do") }).eq("id", text(f, "id"))));
+export const setMemberEnd = async (_: FormState, f: FormData) => run("Saved", (db) => db.rpc("admin_set_member_end", { p_member: text(f, "id"), p_ends: orNull(f, "ends_on") }));
+export const setReview = async (_: FormState, f: FormData) =>
+  run("Done", async (db) => {
+    const id = text(f, "id"), what = text(f, "do");
+    if (what !== "delete") return db.from("reviews").update({ status: what }).eq("id", id);
+    const { data } = await db.from("reviews").select("image_url").eq("id", id).maybeSingle(), path = bucketPath(data?.image_url, "review-images");
+    const r = await db.from("reviews").delete().eq("id", id);
+    if (!r.error && path) await db.storage.from("review-images").remove([path]);
+    return r;
+  });
+
+// --------------------------------------------------------- UGC videos
+export const saveVideo = async (_: FormState, f: FormData) =>
+  run("Video saved", async (db) => {
+    const id = text(f, "id"), seconds = Number(text(f, "duration")), video = bucketPath(text(f, "video_url"), "ugc-videos"), poster = bucketPath(text(f, "poster_url"), "ugc-videos");
+    if (!video) throw new Bad("Choose a video first");
+    if (!(seconds > 0 && seconds <= 60)) throw new Bad("Videos can be up to 60 seconds");
+    // The addresses are made here from the file names, so nothing outside our own storage can be shown.
+    const url = (p: string) => db.storage.from("ugc-videos").getPublicUrl(p).data.publicUrl;
+    const row = { title: text(f, "title"), caption: orNull(f, "caption"), video_url: url(video), poster_url: poster && url(poster), duration_seconds: seconds, is_active: on(f, "is_active") };
+    if (row.title.length < 2) throw new Bad("Give the video a title");
+    if (!id) {
+      const { data: last } = await db.from("ugc_videos").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const r = await db.from("ugc_videos").insert({ ...row, sort_order: (last?.sort_order ?? 0) + 1 });
+      if (r.error) await db.storage.from("ugc-videos").remove([video, poster].filter((x): x is string => !!x));
+      return r;
+    }
+    const { data: old } = await db.from("ugc_videos").select("video_url, poster_url").eq("id", id).maybeSingle();
+    const r = await db.from("ugc_videos").update(row).eq("id", id);
+    const gone = [bucketPath(old?.video_url, "ugc-videos"), bucketPath(old?.poster_url, "ugc-videos")].filter((p): p is string => !!p && p !== video && p !== poster);
+    if (!r.error && gone.length) await db.storage.from("ugc-videos").remove(gone);
+    return r;
+  });
+export const moveVideo = async (_: FormState, f: FormData) =>
+  run("Done", async (db) => {
+    const id = text(f, "id"), what = text(f, "do");
+    if (what === "show" || what === "hide") return db.from("ugc_videos").update({ is_active: what === "show" }).eq("id", id);
+    const { data } = await db.from("ugc_videos").select("id").order("sort_order").order("created_at"), ids = (data ?? []).map((v) => v.id as string), i = ids.indexOf(id), j = what === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const done = await Promise.all(ids.map((x, n) => db.from("ugc_videos").update({ sort_order: n + 1 }).eq("id", x)));
+    return done.find((d) => d.error) ?? undefined;
+  });
+export const deleteVideo = async (_: FormState, f: FormData) =>
+  run("Video deleted", async (db) => {
+    const { data: old } = await db.from("ugc_videos").select("video_url, poster_url").eq("id", text(f, "id")).maybeSingle();
+    const r = await db.from("ugc_videos").delete().eq("id", text(f, "id"));
+    const files = [bucketPath(old?.video_url, "ugc-videos"), bucketPath(old?.poster_url, "ugc-videos")].filter((p): p is string => !!p);
+    if (!r.error && files.length) await db.storage.from("ugc-videos").remove(files);
+    return r;
+  });
+
+// ------------------------------------------------------ welcome offer
+export const saveWelcome = async (_: FormState, f: FormData) =>
+  run("Saved", async (db) => {
+    if (text(f, "do") === "create") {
+      const percent = whole(f, "percent", "Percent off") ?? 0;
+      if (percent < 1 || percent > 90) throw new Bad("Enter a percentage from 1 to 90");
+      const code = `WELCOME${percent}`, r = await db.from("coupons").insert({ code, kind: "percent", value: percent, first_order_only: true, per_customer_limit: 1, applies_to: "all", is_active: true, description: "Welcome popup" });
+      if (r.error) return r.error.code === "23505" ? Promise.reject(new Bad(`${code} already exists. Choose it below.`)) : r;
+      return db.from("store_settings").update({ welcome_enabled: true, welcome_code: code }).eq("id", true);
+    }
+    const code = orNull(f, "welcome_code"), show = on(f, "welcome_enabled");
+    if (show && !code) throw new Bad("Choose the coupon it should offer");
+    const r = await db.from("store_settings").update({ welcome_enabled: show, welcome_code: code }).eq("id", true);
+    if (!r.error && show && !(await db.rpc("welcome_offer")).data) throw new Bad("Saved, but the popup stays hidden: that coupon isn't working right now. Check that it's active and in date.");
+    return r;
+  });
 export const setEnquiry = async (_: FormState, f: FormData) => run("Done", (db) => (text(f, "do") === "delete" ? db.from("contact_enquiries").delete().eq("id", text(f, "id")) : db.from("contact_enquiries").update({ status: text(f, "do") }).eq("id", text(f, "id"))));
 
 // ------------------------------------------------------------ settings
@@ -288,7 +407,7 @@ export async function replyToChat(_: FormState, f: FormData): Promise<FormState>
   // Email the reply too if they've closed the chat.
   if (s?.email && Date.now() - Date.parse(s.customer_seen_at) > 60e3) {
     const { data: store } = await db.from("store_settings").select("support_email").single();
-    after(() => sendEmail({ to: s.email!, replyTo: store?.support_email, subject: "A reply from MIDNATURE", text: `${body}\n\nReply to this email, or open the chat on our website in the same browser.\n\nMIDNATURE` }));
+    after(() => sendEmail({ kind: "support-reply", to: s.email!, replyTo: store?.support_email, subject: "A reply from MIDNATURE", text: `${body}\n\nReply to this email, or open the chat on our website in the same browser.\n\nMIDNATURE` }));
     return { ok: "Sent. They've left the chat, so it's going by email too.", at: Date.now() };
   }
   return { ok: "Sent", at: Date.now() };

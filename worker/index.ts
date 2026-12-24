@@ -22,7 +22,7 @@ const FRESH = 300; // seconds a page is served as it is
 const STALE = 900; // for this long after that it is still served, while a new one is made behind it
 const PUBLIC = /^\/(shop|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
 // Admin pages whose changes show in the shop. Saving on one of them clears the kept pages.
-const SHOWS = /^\/admin\/(products|categories|inventory|orders|announcements|settings|recipes|lab-reports|reviews|club|coupons|support\/setup)(\/|$)/;
+const SHOWS = /^\/admin\/(products|categories|inventory|orders|announcements|settings|recipes|lab-reports|reviews|videos|club|coupons|support\/setup)(\/|$)/;
 // Customers change stock too: an order, a payment and joining the club all do.
 const SELLS = /^\/(api\/checkout|api\/razorpay\/(verify|webhook)|club\/[\w-]+)$/;
 // What Next.js looks at when it answers a click inside the site.

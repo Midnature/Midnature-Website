@@ -1,4 +1,7 @@
 import "server-only";
+import type { Review } from "@/components/review-card";
+import type { UgcVideo } from "@/components/ugc-videos";
+import type { Offer } from "@/components/welcome-offer";
 import { publicClient } from "@/lib/supabase/public";
 import { serviceClient } from "@/lib/supabase/service";
 
@@ -49,7 +52,7 @@ export async function getStore() {
   return { settings: check(settings), announcements: check(bar) ?? [] };
 }
 export async function getReviews(productId: string) {
-  return check(await publicClient().from("reviews").select("id, display_name, rating, body, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(50)) ?? [];
+  return check(await publicClient().from("reviews").select("id, display_name, location, image_url, rating, body, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(50)) ?? [];
 }
 
 export type Plan = { id: string; kicker: string | null; name: string; period_label: string; description: string | null; features: string[]; is_highlighted: boolean; variant: { price_paise: number; available: number } };
@@ -63,16 +66,21 @@ export type LabReport = { id: string; title: string; batch_number: string | null
 export const getLabReports = async () =>
   (check(await publicClient().from("lab_reports").select("id, title, batch_number, lab_name, tested_on, results, file_url, product:products(name, slug)").order("tested_on", { ascending: false, nullsFirst: false })) ?? []) as unknown as LabReport[];
 
+/** Videos switched on in the admin. */
+export const getUgcVideos = async () => (check(await publicClient().from("ugc_videos").select("id, title, caption, video_url, poster_url, duration_seconds").eq("is_active", true).order("sort_order").order("created_at")) ?? []) as UgcVideo[];
+/** The welcome offer, only while a working first-order coupon stands behind it. */
+export const getWelcomeOffer = async () => check(await publicClient().rpc("welcome_offer")) as Offer | null;
+
 export type Rating = { count: number; average: number };
 /** Real averages from approved buyer reviews, by product. Products without reviews simply aren't in it. */
 export async function getAllReviews() {
-  const rows = check(await publicClient().from("reviews").select("id, product_id, display_name, rating, body, created_at").order("created_at", { ascending: false }).limit(1000)) ?? [];
+  const rows = check(await publicClient().from("reviews").select("id, product_id, display_name, location, image_url, rating, body, created_at, product:products(name)").order("created_at", { ascending: false }).limit(1000)) ?? [];
   const sums = new Map<string, { n: number; t: number }>();
   for (const r of rows) {
     const s = sums.get(r.product_id) ?? { n: 0, t: 0 };
     sums.set(r.product_id, { n: s.n + 1, t: s.t + r.rating });
   }
-  return { latest: rows.slice(0, 6), ratings: Object.fromEntries([...sums].map(([k, v]) => [k, { count: v.n, average: v.t / v.n }])) as Record<string, Rating> };
+  return { latest: (rows as unknown as (Review & { product: { name: string } | null })[]).slice(0, 12).map((r) => ({ id: r.id, display_name: r.display_name, location: r.location, image_url: r.image_url, rating: r.rating, body: r.body, product: r.product?.name })) as Review[], ratings: Object.fromEntries([...sums].map(([k, v]) => [k, { count: v.n, average: v.t / v.n }])) as Record<string, Rating> };
 }
 
 /** The assistant's welcome, or null when chat is off. The rest of its settings stay on the server. */

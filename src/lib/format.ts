@@ -26,7 +26,7 @@ export const label = (s: string) => {
   const t = s.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-const METHODS: Record<string, string> = { razorpay: "Razorpay", cod: "Cash on delivery", cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", none: "No payment" };
+const METHODS: Record<string, string> = { razorpay: "Razorpay", cod: "Cash on delivery", cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", other: "Other", unpaid: "Not paid yet", none: "No payment" };
 export const method = (m: string | null | undefined) => (m ? METHODS[m] ?? label(m) : "");
 
 export const minutesAgo = (n: number) => new Date(Date.now() - n * 60e3).toISOString();

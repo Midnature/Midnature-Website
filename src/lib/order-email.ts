@@ -18,6 +18,7 @@ export async function sendOrderEmail(id: string) {
   const { data: store } = await db.from("store_settings").select("support_email").single();
   const invoice = o.documents.find((d) => d.kind === "invoice");
   return sendEmail({
+    kind: "order",
     to: o.email, replyTo: store?.support_email, key: `order-${id}`, subject: `Order ${o.order_number} is confirmed`,
     text: `Hello ${o.shipping_address.full_name},\n\nThank you for your order.\n\nOrder ${o.order_number}\n${o.order_items.map((i) => `${i.quantity} x ${i.product_name}, ${i.variant_label}`).join("\n")}\nTotal ${rupees(o.total_paise)}\n\n${invoice ? `Your invoice ${invoice.number}, to print or download:\n` : "Your order:\n"}${siteUrl()}/order/${id}?k=${billPass(id, 24 * 60)}\nThis link opens your bill, so share it only with people who may see it. It works for 60 days.\n\nTrack the order any time with its number and your phone number:\n${siteUrl()}/track\n\nMIDNATURE`,
   });

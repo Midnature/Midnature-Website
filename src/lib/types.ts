@@ -17,7 +17,7 @@ export type DocData = {
   seller: { name: string; line1?: string; line2?: string; city?: string; state?: string; state_code?: string; pincode?: string; email?: string; phone?: string; fssai?: string; gstin?: string };
   buyer: Address & { email: string; business?: string; gstin?: string };
   lines?: DocLine[]; subtotal?: number; discount?: number; coupon_code?: string | null; shipping?: number; shipping_tax?: number; shipping_total?: number; shipping_rate?: number;
-  tax?: number; total: number; reason?: string; invoice_number?: string | null; invoice_date?: string; method?: string; reference?: string | null; received_at?: string;
+  tax?: number; total: number; reason?: string; invoice_number?: string | null; invoice_date?: string; method?: string; reference?: string | null; received_at?: string; offline?: boolean; note?: string | null;
 };
 export type Doc = { id: string; kind: "invoice" | "credit_note" | "receipt"; number: string; order_id: string; status: "issued" | "cancelled"; cancel_reason: string | null; issued_at: string; total_paise: number; data: DocData };
 

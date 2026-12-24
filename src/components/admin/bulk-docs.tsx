@@ -5,7 +5,7 @@ import { printPdf } from "./print";
 const KINDS = [["a4", "on A4"], ["thermal", "on 80 mm"]];
 
 /** Tick documents in the table inside, then print them together. */
-export function BulkDocs({ children }: { children: ReactNode }) {
+export function BulkDocs({ children, url = "/admin/print/documents" }: { children: ReactNode; url?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(0);
   const [msg, setMsg] = useState("");
@@ -16,7 +16,7 @@ export function BulkDocs({ children }: { children: ReactNode }) {
       <div className="mb-3 flex min-h-10 flex-wrap items-center gap-2 text-sm">
         <button type="button" className="btn-plain" onClick={() => { const all = boxes(), on = !all.every((b) => b.checked); all.forEach((b) => (b.checked = on)); count(); }}>Select all</button>
         <span className="mx-1 text-muted">{n} selected</span>
-        {KINDS.map(([k, name]) => <button key={k} type="button" className="btn-plain" disabled={!n} onClick={async () => { setMsg("Preparing…"); try { await printPdf(`/admin/print/documents?size=${k}&ids=${boxes().filter((b) => b.checked).map((b) => b.value).join(",")}`); setMsg(""); } catch (e) { setMsg((e as Error).message); } }}>Print {name}</button>)}
+        {KINDS.map(([k, name]) => <button key={k} type="button" className="btn-plain" disabled={!n} onClick={async () => { setMsg("Preparing…"); try { await printPdf(`${url}?size=${k}&ids=${boxes().filter((b) => b.checked).map((b) => b.value).join(",")}`); setMsg(""); } catch (e) { setMsg((e as Error).message); } }}>Print {name}</button>)}
         <span role="status" className="text-warn">{msg}</span>
       </div>
       {children}

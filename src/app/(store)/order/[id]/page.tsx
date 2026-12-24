@@ -9,6 +9,7 @@ import { RememberOrder } from "@/components/last-order";
 import Link from "@/components/link";
 import { OrderSummary, Tracking, statusLabel } from "@/components/order-parts";
 import { PayAgain } from "@/components/pay-again";
+import { ReviewForms } from "@/components/review-form";
 import { BillButtons } from "@/components/track-form";
 import { date, method } from "@/lib/format";
 import { mayOpenBill, passOpens } from "@/lib/order-access";
@@ -24,11 +25,12 @@ export default async function OrderPlaced({ params, searchParams }: { params: Pr
   if (!z.uuid().safeParse(id).success) notFound();
   const db = serviceClient();
   await db.rpc("expire_unpaid_orders");
-  const { data: o } = await db.from("orders").select("*, order_items(*), documents(kind, number, status)").eq("id", id).maybeSingle();
+  const { data: o } = await db.from("orders").select("*, order_items(*), documents(kind, number, status), reviews(product_id)").eq("id", id).maybeSingle();
   if (!o) notFound();
   const waiting = o.status === "pending_payment", placed = !waiting && o.status !== "expired";
   const invoice = o.documents.find((d: { kind: string }) => d.kind === "invoice");
-  const mine = invoice && (await mayOpenBill(o, k));
+  const mine = placed && (await mayOpenBill(o, k));
+  const products = [...new Map(o.order_items.filter((i: { product_id: string | null; quantity: number; refunded_quantity: number }) => i.product_id && i.quantity > i.refunded_quantity).map((i: { product_id: string; product_name: string }) => [i.product_id, i.product_name])).entries()] as [string, string][];
   return (
     <AuthCard title={statusLabel(o.status)} wide>
       {placed && <RememberOrder number={o.order_number} />}
@@ -49,6 +51,11 @@ export default async function OrderPlaced({ params, searchParams }: { params: Pr
           {mine ? <BillButtons order={o.id} pass={passOpens(o.id, k) ? k : null} /> : (
             <ActionForm action={unlockBill} className="max-w-sm space-y-3"><input type="hidden" name="id" value={o.id} /><p className="text-sm text-muted">It shows your address, so confirm the phone number on this order first.</p><Field label="Phone number"><input className="field" name="phone" type="tel" inputMode="tel" required autoComplete="tel" /></Field><Submit>Show my bill</Submit></ActionForm>
           )}
+        </section>
+      )}
+      {o.status === "delivered" && products.length > 0 && (
+        <section className="mt-6 border-t border-line pt-6"><h2 className="display mb-3 text-lg">How was it?</h2>
+          {mine ? <ReviewForms order={o.id} products={products} done={o.reviews.map((r: { product_id: string }) => r.product_id)} pass={passOpens(o.id, k) ? k : null} /> : <p className="text-sm text-muted">Confirm your phone number above to write a review.</p>}
         </section>
       )}
     </AuthCard>
