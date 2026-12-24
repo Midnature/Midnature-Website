@@ -7,6 +7,7 @@ import { default as next } from "../.open-next/worker.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- made by the build: the public addresses and keys from the .env files
 import { production as built } from "../.open-next/cloudflare/next-env.mjs";
+import { projectUrl } from "../src/lib/project-url";
 
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void };
 type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: string; NEXT_PUBLIC_SUPABASE_URL?: string; NEXT_PUBLIC_SUPABASE_ANON_KEY?: string; CF_VERSION_METADATA?: { id: string } };
@@ -66,7 +67,7 @@ async function renew(request: Request, url: URL, env: Env): Promise<{ request: R
   const base = env.NEXT_PUBLIC_SUPABASE_URL ?? built.NEXT_PUBLIC_SUPABASE_URL, key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? built.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!/(^|; )sb-[^=]*auth-token/.test(was) || !base || !key || !/^\/(admin|account|checkout|club|order|login|signup|reset-password|api)(\/|$)/.test(url.pathname)) return { request, set };
   const jar = new Map(parseCookieHeader(was).map((c) => [c.name, c.value ?? ""]));
-  const db = createServerClient(base, key, {
+  const db = createServerClient(projectUrl(base), key, {
     cookies: {
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
       setAll: (list) => list.forEach(({ name, value, options }) => { if (value) jar.set(name, value); else jar.delete(name); set.push(serializeCookieHeader(name, value, options)); }),

@@ -66,7 +66,7 @@ The site runs on **Cloudflare Workers**. The repository already holds the settin
 
 Connecting builds nothing. After that, a push to `launch` (or any other branch) makes a test address, and **a push to `main` publishes the shop**.
 
-The Supabase address and publishable key are public by design and are already in `.env.production`, so you don't have to add them. If you want to set them in Cloudflare too, they belong in **Settings > Build > Build variables and secrets**, named `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+The Supabase address and publishable key are public by design and are already in `.env.production`, so you don't have to add them. If you want to set them in Cloudflare too, they belong in **Settings > Build > Build variables and secrets**, named `NEXT_PUBLIC_SUPABASE_URL` (just `https://your-project.supabase.co`, with nothing after `.co`) and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 **Before launch**, add the live site's own values under **Settings > Variables and secrets > Production**. Choose the type **Secret** for all except the last two:
 
