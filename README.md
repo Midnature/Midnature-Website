@@ -1,8 +1,8 @@
 # MIDNATURE
 
-The MIDNATURE shop and business admin: storefront, accounts, cart, checkout, orders, billing with optional GST, stock, expenses, profit, reports, printing, and an AI shopping assistant with a support desk.
+The MIDNATURE shop and business admin: storefront, accounts, cart, checkout, orders, billing with optional GST, stock, expenses, profit, reports, printing, and a free, rule-based shopping assistant with a support desk.
 
-Built with Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, Lucide, Supabase, Razorpay and the Claude API.
+Built with Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, Lucide, Supabase, and Razorpay. Runs on Cloudflare Workers through OpenNext.
 
 - **Going live?** Follow [docs/SETUP.md](docs/SETUP.md).
 - **Running the shop?** Read [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md).
@@ -17,7 +17,7 @@ cp .env.example .env.local   # then fill it in
 npm run dev                  # http://localhost:3000
 ```
 
-Other commands: `npm run build`, `npm run lint`, `npm run typecheck`.
+Other commands: `npm run preview` (runs it as Cloudflare does; do this before a big change goes live), `npm run lint`, `npm run typecheck`.
 
 ## Where things are
 
@@ -27,8 +27,9 @@ Other commands: `npm run build`, `npm run lint`, `npm run typecheck`.
 | `src/app/admin` | Admin pages, and `actions.ts` with every admin change |
 | `src/app/api` | Cart pricing, checkout, Razorpay, nightly job |
 | `src/components` | Shared pieces; `components/admin` is admin only |
-| `src/lib/support` | The assistant: its rules and tools (`brain.ts`), order codes, opening hours |
-| `src/lib/pdf`, `src/lib/reports` | Invoices, labels and reports |
+| `worker/index.ts` | The front door on Cloudflare: page cache, sign-in renewal, nightly job |
+| `src/lib/support` | The assistant: understanding words (`language.ts`), its rules (`brain.ts`), order codes, opening hours |
+| `src/lib/pdf`, `src/lib/reports` | Invoices, labels and reports, drawn in the browser |
 | `src/app/globals.css` | Every colour, font and shared style |
 | `supabase/migrations` | Database tables, rules and permissions |
 | `supabase/tests/logic.sql` | Tests for money, tax, stock and access rules |
@@ -40,7 +41,7 @@ Other commands: `npm run build`, `npm run lint`, `npm run typecheck`.
 - Stock changes only through functions that write a history line. Unpaid checkouts hold stock for 30 minutes.
 - An issued invoice is a frozen copy. A database trigger blocks edits and deletion, so changing GST or prices never alters the past.
 - A payment counts only after its signature is checked **and** Razorpay confirms the money was captured.
-- The assistant can only read. Order details need a sign-in or a one-time code, and the code never passes through the AI.
+- The assistant can only read. Order details need a sign-in or a one-time code, and the code goes in a form, never in the chat. No message is sent to an AI service.
 - Admin access is a row in `admin_users`, checked on the server for every page, action and download, then again by row level security.
 
 ## Testing the database rules

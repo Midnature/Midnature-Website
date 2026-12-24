@@ -6,7 +6,9 @@ import { StoreHeader } from "@/components/store-header";
 import { getChatIntro, getStore } from "@/lib/catalog";
 import { rupees } from "@/lib/format";
 
-export const revalidate = 60;
+
+// Always drawn from live data. worker/index.ts keeps each finished page for a minute.
+export const dynamic = "force-dynamic";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const [{ settings: s, announcements }, chat] = await Promise.all([getStore(), getChatIntro()]);
@@ -20,7 +22,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <main id="main" className="flex-1 bg-cream">{children}</main>
       <StoreFooter email={s.support_email} phone={s.support_phone} instagram={s.instagram_url} />
       <CartDrawer />
-      {chat && <ChatWidget welcome={chat} />}
+      {chat && <ChatWidget {...chat} />}
     </>
   );
 }

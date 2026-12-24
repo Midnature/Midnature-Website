@@ -4,7 +4,7 @@ import { serviceClient } from "@/lib/supabase/service";
 
 export async function clientIp() {
   const h = await headers();
-  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+  return h.get("cf-connecting-ip") ?? "local"; // set by Cloudflare, and visitors can't fake it
 }
 
 /** True while the visitor is under the limit. */

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { login } from "@/app/auth/actions";
 import { AuthCard } from "@/components/auth-card";

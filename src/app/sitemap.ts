@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getCategories, getProducts, getRecipes } from "@/lib/catalog";
 import { siteUrl } from "@/lib/env";
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [products, categories, recipes] = await Promise.all([getProducts(), getCategories(), getRecipes()]);
   const u = siteUrl();

@@ -11,6 +11,7 @@ export type Card =
   | { type: "code" }
   | { type: "order"; order: OrderCard }
   | { type: "handoff"; reason?: string }
+  | { type: "replies"; items: string[] }
   | { type: "links"; items: { href: string; label: string }[] };
 export type ChatMessage = { id: number; role: "customer" | "assistant" | "agent" | "system"; body: string; cards: Card[]; helpful: boolean | null; created_at: string };
-export type ChatState = { status: "ai" | "waiting" | "human" | "resolved"; messages: ChatMessage[]; signedIn: boolean; contact: { name: string | null; email: string | null; phone: string | null }; human: boolean; ticket: { number: string; status: string } | null };
+export type ChatState = { status: "bot" | "waiting" | "human" | "resolved"; messages: ChatMessage[]; signedIn: boolean; contact: { name: string | null; email: string | null; phone: string | null }; human: boolean; ticket: { number: string; status: string } | null };

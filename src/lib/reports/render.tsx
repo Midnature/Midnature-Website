@@ -1,8 +1,7 @@
-import "server-only";
 import { Document, Page, Text, View } from "@react-pdf/renderer";
-import ExcelJS from "exceljs";
 import { date } from "@/lib/format";
-import { Brand, INK, pdfResponse, s } from "@/lib/pdf/base";
+import { Brand, INK, s } from "@/lib/pdf/base";
+import { pdfBlob } from "@/lib/pdf/make";
 import { REPORTS, hasTotals, total, type Column, type ReportData, type ReportKey, type Table } from "./tables";
 
 type Cell = string | number | null | undefined;
@@ -25,6 +24,7 @@ export function toCsv(tables: Table[]) {
 }
 
 export async function toXlsx(tables: Table[], title: string, period: string) {
+  const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.creator = "MIDNATURE";
   wb.created = new Date();
@@ -71,7 +71,7 @@ export async function toXlsx(tables: Table[], title: string, period: string) {
     ws.views = [{ state: "frozen", ySplit: 4 }];
     if (tb.rows.length > 1 && tb.columns.length > 2) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: last, column: tb.columns.length } };
   }
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return wb.xlsx.writeBuffer();
 }
 
 const figure = (v: Cell, c: Column) => {
@@ -128,18 +128,12 @@ function ReportPdf({ tables, title, period }: { tables: Table[]; title: string; 
   );
 }
 
-export async function reportResponse(key: ReportKey, data: ReportData, from: string, to: string, format: string, download: boolean) {
+export async function reportFile(key: ReportKey, data: ReportData, from: string, to: string, format: string): Promise<{ blob: Blob; name: string }> {
   const r = REPORTS[key];
   const tables = r.tables(data);
   const period = from === to ? date(from) : `${date(from)} to ${date(to)}`;
-  const name = `MIDNATURE-${key}-${from}${from === to ? "" : `-to-${to}`}`;
-  if (format === "pdf") return pdfResponse(<ReportPdf tables={tables} title={r.title} period={period} />, name, download);
-  const csv = format === "csv";
-  return new Response(csv ? toCsv(tables) : new Uint8Array(await toXlsx(tables, r.title, period)), {
-    headers: {
-      "content-type": csv ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "content-disposition": `attachment; filename="${name}.${csv ? "csv" : "xlsx"}"`,
-      "cache-control": "private, no-store",
-    },
-  });
+  const name = `MIDNATURE-${key}-${from}${from === to ? "" : `-to-${to}`}.${format}`;
+  if (format === "pdf") return { blob: await pdfBlob(<ReportPdf tables={tables} title={r.title} period={period} />), name };
+  if (format === "csv") return { blob: new Blob([toCsv(tables)], { type: "text/csv;charset=utf-8" }), name };
+  return { blob: new Blob([await toXlsx(tables, r.title, period)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name };
 }

@@ -1,6 +1,6 @@
 # Setting up MIDNATURE
 
-Allow about an hour. Do the steps in order.
+Allow about an hour. Do the steps in order: the site shows an error until its database exists.
 
 ## 1. Create the database
 
@@ -44,34 +44,62 @@ select id from auth.users where email = 'you@example.com';
 
 To remove an admin: `delete from public.admin_users where user_id = (select id from auth.users where email = '...');`
 
-## 4. Put it on Vercel
+## 4. Put it on Cloudflare
 
-1. Vercel > **Add New Project** > import `Midnature/Midnature-Website`. It detects Next.js by itself.
-2. Before deploying, add these under **Environment Variables**:
+The site runs on **Cloudflare Workers**. The repository already holds the settings (`wrangler.jsonc`), so there is little to type.
+
+1. [Cloudflare dashboard](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **GitHub**. Allow Cloudflare to see only `Midnature/Midnature-Website`, then choose it.
+2. Use these build settings, then deploy:
+
+| Setting | Value |
+| --- | --- |
+| Project name | `midnature-website` (it must match exactly) |
+| Production branch | `main` |
+| Build command | `npx opennextjs-cloudflare build` |
+| Deploy command | `npx opennextjs-cloudflare deploy` |
+| Command for other branches | `npx opennextjs-cloudflare upload` |
+
+3. Open the Worker's **Settings > Variables and Secrets** and add these. Choose the type **Secret** for all except the last two:
 
 | Name | Where to find it |
 | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > API |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Same place: the publishable key |
-| `SUPABASE_SECRET_KEY` | Same place: the **secret** key. Never share it or put `NEXT_PUBLIC_` in front |
-| `NEXT_PUBLIC_SITE_URL` | Your address, no slash at the end |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Step 5 |
-| `RAZORPAY_WEBHOOK_SECRET` | Step 5 |
-| `CRON_SECRET` | Any long random text you make up |
-| `ANTHROPIC_API_KEY` | Step 6 |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Step 6 |
+| `SUPABASE_SECRET_KEY` | Supabase > Project Settings > API Keys: the **secret** key. Needed |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Step 5 |
+| `RESEND_API_KEY` | Step 6 |
+| `EMAIL_FROM` | Step 6 |
+| `SITE_URL` | Only once you have a domain: your address, no slash at the end |
 
-3. Deploy, then add your domain under **Settings > Domains**.
+The Supabase address and publishable key are public by design and are already in `.env.production`.
 
-The database must be ready (step 1) first, because the build reads your products. Changing a variable later needs a new deployment.
+From now on, every push to `main` goes live by itself. A push to any other branch makes a preview address and leaves the live site alone.
 
-`vercel.json` runs a job at about 1 am India time. It frees unpaid orders, places Harvest Club deliveries that are due, and saves last month's report.
+**Check first, open later.** You start on an address ending in `workers.dev`. It is kept out of search engines, so use it as your preview: test everything there before adding your domain.
 
-Vercel's free Hobby plan is for personal, non-commercial use, so check their current terms: a shop normally needs Pro.
+**Your domain:** add the domain to Cloudflare (it shows you which nameservers to set where you bought it). Then the Worker > **Settings > Domains & Routes > Add > Custom domain**. Cloudflare makes the DNS record and the SSL certificate. Check existing DNS records, email ones above all, before you switch nameservers. Then set `SITE_URL`, and update the address in step 2 and in Razorpay.
+
+**In your domain's settings on Cloudflare:** SSL/TLS mode **Full (strict)**, **Always Use HTTPS** on, and **Bot Fight Mode** only after a test payment: it can block Razorpay's webhook.
+
+A clock inside the Worker runs a job at 1 am India time. It frees unpaid orders, places Harvest Club deliveries that are due, and saves last month's report. Nobody can start it from the internet.
+
+### What is free, and where it stops
+
+Checked in December 2026. These limits can change.
+
+| Service | Free allowance | When it runs out |
+| --- | --- | --- |
+| Cloudflare Workers | 100,000 page and data requests a day; pictures and scripts don't count | Visitors see an error until midnight UTC (5:30 am) |
+| Cloudflare Workers | **10 ms of processing per request** | That page shows "Error 1102" |
+| Cloudflare builds | 3,000 minutes a month | No new deployments until next month |
+| Supabase | 500 MB database, 1 GB files, 5 GB downloads, 50,000 sign-ins a month. **Pauses after a week without use. No backups** | Paused or read-only |
+| Resend | 100 emails a day, 3,000 a month | Emails stop |
+| Razorpay | No monthly fee; takes a share of each online payment | |
+| Chat assistant | No limit of its own: it is part of the site | |
+
+**The 10 ms limit is the one to watch.** Shop pages are kept ready for a minute, so most visits need very little. Admin, account and checkout pages are drawn for each person and may need more than 10 ms. Look at **Workers & Pages > midnature-website > Metrics** for "Exceeded CPU limit". If you see it, Cloudflare's Workers Paid plan (from $5 a month) removes the problem with no change to the site. Nothing turns it on without you.
 
 ## 5. Connect Razorpay
 
-1. In Razorpay, stay in **Test mode** and make API keys. Add both to Vercel.
+1. In Razorpay, stay in **Test mode** and make API keys. Add both to Cloudflare as secrets.
 2. **Webhooks > Add**: URL `https://your-domain/api/razorpay/webhook`, a secret you make up (the same as `RAZORPAY_WEBHOOK_SECRET`), and these events: `payment.authorized`, `payment.captured`, `order.paid`, `refund.processed`, `refund.failed`.
 3. Set payments to **capture automatically** in Razorpay's settings.
 4. Place a test order, then refund it from the admin.
@@ -79,32 +107,24 @@ Vercel's free Hobby plan is for personal, non-commercial use, so check their cur
 
 Without keys, checkout offers only cash on delivery (if you've turned it on).
 
-## 6. Connect the AI assistant and email
+## 6. Connect email
 
-**AI (Claude, by Anthropic):**
-
-1. At [platform.claude.com](https://platform.claude.com), make an account, add billing and create an API key. Put it in Vercel as `ANTHROPIC_API_KEY`.
-2. Set a monthly spending limit there too. The admin has its own daily limit on replies.
-3. The assistant uses Claude Haiku 5.5. To use another Claude model, set `AI_MODEL`.
-
-**Email (Resend),** for order codes, new-request alerts and replies:
+The chat assistant needs no key and no account: it is part of the site and costs nothing per message. Email is what lets it send order codes, new-request alerts and your replies.
 
 1. At [resend.com](https://resend.com), verify your domain and create an API key.
-2. Add `RESEND_API_KEY`, and `EMAIL_FROM` such as `MIDNATURE <care@midnature.in>`.
+2. Add `RESEND_API_KEY`, and `EMAIL_FROM` such as `MIDNATURE <care@midnature.in>`, in Cloudflare.
 3. In Admin > Settings, set the support email. New requests are sent there.
 
-You can use the same Resend account for the sign-in emails in step 2.
+You can use the same Resend account for the sign-in emails in step 2. Without email, the chat can't send order codes, so it points people to Track an order.
 
-Without the AI key, chat still shows products, offers, order tracking and your team. Without email, it can't send order codes, so it points people to Track an order.
-
-Redeploy, then open the site and try: "I want honey for my tea", "मुझे 500 रुपये तक का शहद चाहिए", "where is my order", "can honey cure my cough?" (it should decline) and "talk to a person". Read the answers critically before you open: this is the one part that can't be tested without your key.
+Then try the chat: "I want honey for my tea", "मुझे 500 रुपये तक का शहद चाहिए", "where is my order", "can honey cure my cough?" (it should decline) and "talk to a person".
 
 ## 7. Fill in the admin
 
 - **Settings and GST:** business name and address, FSSAI number, delivery fee, free delivery amount, cash on delivery, contact details. Leave GST off unless you're registered.
 - **Products:** check every price, replace the pictures with your own photos, add the other sizes.
 - **Inventory > Stock arrived:** add stock **with its cost**. Profit can't be right without costs.
-- **AI support > Assistant and FAQs:** your business facts, opening hours, and answers to common questions.
+- **Chat support > Assistant and FAQs:** your business facts, opening hours, and answers to common questions.
 - **Announcements, Coupons, Lab reports, Harvest Club:** as you need them.
 
 ## Before you open

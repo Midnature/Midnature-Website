@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { addressAction, clubAction, saveAddress, saveProfile } from "../actions";
 import { logout } from "@/app/auth/actions";
 import { Page } from "@/components/page";

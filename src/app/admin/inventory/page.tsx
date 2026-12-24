@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { FileLink } from "@/components/file-link";
+import Link from "@/components/link";
 import { adjustStock, receiveStock } from "../actions";
 import { ActionForm, Field, Submit } from "@/components/form";
 import { Badge, Empty, PageHead, Panel } from "@/components/ui";
@@ -19,7 +20,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
   const options = all.map((i) => <option key={i.variant_id} value={i.variant_id}>{i.product}, {i.size}</option>);
   return (
     <>
-      <PageHead title="Inventory">{(["xlsx", "csv", "pdf"] as const).map((x) => <a key={x} className="btn-plain" href={`/admin/reports/download?report=inventory&format=${x}&download=1`}>{x.toUpperCase()}</a>)}</PageHead>
+      <PageHead title="Inventory">{(["xlsx", "csv", "pdf"] as const).map((x) => <FileLink key={x} className="btn-plain" href={`/admin/reports/download?report=inventory&format=${x}&download=1`}>{x.toUpperCase()}</FileLink>)}</PageHead>
       <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[["Units in stock", all.reduce((n, i) => n + i.stock, 0)], ["Stock value at cost", rupees(all.reduce((n, i) => n + (i.value ?? 0), 0))], ["Low on stock", all.filter((i) => i.low).length], ["Damaged or set aside", all.reduce((n, i) => n + i.damaged + i.unavailable, 0)]].map(([k, v]) => <div key={k} className="panel p-4"><dt className="text-sm text-muted">{k}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{v}</dd></div>)}</dl>
       <Panel flush title={s.low ? "Low on stock" : "Stock now"} action={<Link className="link text-sm" href={s.low ? "/admin/inventory" : "?low=1"}>{s.low ? "Show all" : "Only low stock"}</Link>}>
         {rows.length ? <table className="table-x"><thead><tr><th>Product</th><th className="num">In stock</th><th className="num">Held</th><th className="num">Available</th><th className="num">Damaged</th><th className="num">Set aside</th><th className="num">Average cost</th><th className="num">Value</th></tr></thead><tbody>{rows.map((i) => <tr key={i.variant_id}><td><Link className="link" href={`/admin/products/${i.product_id}`}>{i.product}, {i.size}</Link><span className="block text-muted">{i.sku} <Link className="link" href={`?v=${i.variant_id}#history`}>History</Link></span></td><td className="num">{i.stock}</td><td className="num">{i.reserved || ""}</td><td className="num">{i.low ? <Badge value={i.available <= 0 ? "out_of_stock" : "low"}>{i.available}</Badge> : i.available}</td><td className="num">{i.damaged || ""}</td><td className="num">{i.unavailable || ""}</td><td className="num">{i.avg_cost === null ? <span className="text-warn">Not set</span> : rupees(i.avg_cost)}</td><td className="num">{i.value === null ? "" : rupees(i.value)}</td></tr>)}</tbody></table> : <Empty>{s.low ? "Nothing is low." : "Add a product first."}</Empty>}

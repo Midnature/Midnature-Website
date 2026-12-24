@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { FileLink } from "@/components/file-link";
+import Link from "@/components/link";
 import { BulkBar } from "@/components/admin/bulk";
 import { Badge, Empty, PageHead } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
@@ -30,7 +31,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<Q
   const span = s.from || s.to ? `&from=${s.from || "2024-01-01"}&to=${s.to || ""}&period=custom` : "&period=year";
   return (
     <>
-      <PageHead title={s.view ? VIEWS[s.view] ?? "Orders" : "Orders"}>{(["xlsx", "csv", "pdf"] as const).map((x) => <a key={x} className="btn-plain" href={`/admin/reports/download?report=orders&format=${x}${span}`}>{x.toUpperCase()}</a>)}</PageHead>
+      <PageHead title={s.view ? VIEWS[s.view] ?? "Orders" : "Orders"}>{(["xlsx", "csv", "pdf"] as const).map((x) => <FileLink key={x} className="btn-plain" href={`/admin/reports/download?report=orders&format=${x}${span}`}>{x.toUpperCase()}</FileLink>)}</PageHead>
       <form className="panel mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
         <input className="field" name="q" defaultValue={s.q} placeholder="Order, name, email or phone" aria-label="Search orders" />
         <select className="field" name="status" defaultValue={s.status} aria-label="Status">{STATUSES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>

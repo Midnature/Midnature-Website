@@ -1,5 +1,4 @@
-import "server-only";
-import bwipjs from "bwip-js/node";
+import bwipjs from "bwip-js/browser";
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import { date, rupees } from "@/lib/format";
 import type { Address } from "@/lib/types";
@@ -12,15 +11,18 @@ export type PackOrder = {
 };
 export type Sender = { legal_name: string; address_line1: string | null; address_line2: string | null; city: string | null; state: string | null; pincode: string | null; phone: string | null };
 
-const barcode = async (text: string) =>
-  "data:image/png;base64," + (await bwipjs.toBuffer({ bcid: "code128", text, scale: 3, height: 12, includetext: false })).toString("base64");
+const barcode = (text: string) => {
+  const canvas = document.createElement("canvas");
+  bwipjs.toCanvas(canvas, { bcid: "code128", text, scale: 3, height: 12, includetext: false });
+  return canvas.toDataURL("image/png");
+};
 
 const lines = (a: Address) => [a.line1, a.line2, `${a.city}, ${a.state}`].filter(Boolean) as string[];
 const from = (b: Sender) => [b.address_line1, b.address_line2, [b.city, b.state, b.pincode].filter(Boolean).join(", ")].filter(Boolean) as string[];
 
 /** 100 x 150 mm, the usual thermal label size. */
-export async function labelsPdf(orders: PackOrder[], sender: Sender) {
-  const codes = await Promise.all(orders.map((o) => barcode(o.tracking_number || o.order_number)));
+export function labelsPdf(orders: PackOrder[], sender: Sender) {
+  const codes = orders.map((o) => barcode(o.tracking_number || o.order_number));
   return (
     <Document title="Shipping labels" author="MIDNATURE">
       {orders.map((o, i) => {

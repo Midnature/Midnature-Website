@@ -1,5 +1,5 @@
 import { Briefcase, Camera, Mail, Phone } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Comb, Mandala } from "./decor";
 import { Newsletter } from "./small-forms";
 

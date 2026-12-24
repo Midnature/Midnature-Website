@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 import { getLabReports } from "@/lib/catalog";
 import { date } from "@/lib/format";
 
-export const revalidate = 60;
 export const metadata: Metadata = { title: "Lab reports", description: "MIDNATURE lab reports, batch by batch, and how to read them.", alternates: { canonical: "/lab-reports" } };
 
 const GUIDE = [

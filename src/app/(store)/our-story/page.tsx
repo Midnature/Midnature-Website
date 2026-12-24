@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Mandala } from "@/components/decor";
 
 export const metadata: Metadata = { title: "Our story", description: "Why MIDNATURE exists, and how our honey gets from the forest to your table.", alternates: { canonical: "/our-story" } };

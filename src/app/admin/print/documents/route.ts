@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { pdfResponse } from "@/lib/pdf/base";
-import { DocumentsPdf } from "@/lib/pdf/documents";
+import type { FileSpec } from "@/lib/pdf/make";
 import { must } from "@/lib/must";
 import { range } from "@/lib/dates";
 import type { Doc } from "@/lib/types";
 
+const NO_STORE = { headers: { "cache-control": "private, no-store" } };
 /** Documents by id, or every document of one kind between two dates. */
 export async function GET(request: Request) {
   const { supabase: db } = await requireAdmin();
@@ -22,5 +22,5 @@ export async function GET(request: Request) {
   const docs = must(await query) as Doc[];
   if (!docs.length) return new Response("Nothing to print for those dates", { status: 404 });
   if (docs.length > 200) return new Response("That's more than 200 documents. Choose a shorter period.", { status: 400 });
-  return pdfResponse(<DocumentsPdf docs={docs} thermal={q.get("size") === "thermal"} />, docs.length === 1 ? docs[0].number : `MIDNATURE-${q.get("kind") ?? "documents"}`, q.has("download"));
+  return Response.json({ make: "documents", docs, thermal: q.get("size") === "thermal", name: docs.length === 1 ? docs[0].number : `MIDNATURE-${q.get("kind") ?? "documents"}` } satisfies FileSpec, NO_STORE);
 }

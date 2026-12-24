@@ -5,7 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // PDF templates are drawn once on the server, so small inline pieces are fine there.
+  // PDF templates are drawn once, so small inline pieces are fine there.
   { files: ["src/lib/pdf/**", "src/lib/reports/**"], rules: { "react-hooks/static-components": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    ".open-next/**",
+    ".wrangler/**",
     "next-env.d.ts",
   ]),
 ]);

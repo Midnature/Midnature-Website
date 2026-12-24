@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { archiveProduct, duplicateProduct } from "../actions";
 import { ActionForm, Submit } from "@/components/form";
 import { Badge, Empty, PageHead } from "@/components/ui";

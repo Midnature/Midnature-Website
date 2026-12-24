@@ -2,27 +2,28 @@
 -- Customers never touch these tables. The website's server reads and writes them with its secret key;
 -- admins see them through row level security.
 
-create table public.ai_settings (
+create table public.chat_settings (
   id boolean primary key default true check (id),
   chat_enabled boolean not null default true, -- the chat window itself
-  ai_enabled boolean not null default true, -- off = quick buttons, order tracking and people only
-  welcome text not null default E'Namaste! Welcome to MIDNATURE.\n\nI''m your AI shopping assistant. I can help you discover our products, find the right option, explore offers or track an existing order.\n\nHow can I help you today?',
-  instructions text not null default '' check (length(instructions) <= 6000),
+  assistant_enabled boolean not null default true, -- off = quick buttons, order tracking and people only
+  guide_enabled boolean not null default true, -- ask what they need before suggesting something
+  nudge_enabled boolean not null default true, -- one quiet offer of help a visit
+  welcome text not null default E'Namaste! Welcome to MIDNATURE.\n\nI''m your personal shopping assistant. I can help you discover our products, find the right option, explore offers or track an existing order.\n\nHow can I help you today?',
   business_info text not null default '' check (length(business_info) <= 8000),
   human_enabled boolean not null default true,
   -- {"mon": ["10:00", "18:00"], ...}. A missing day is closed. Empty = hours not decided.
   hours jsonb not null default '{}',
   reply_note text check (length(reply_note) <= 200), -- "We usually reply within a day"
-  daily_limit integer not null default 800 check (daily_limit between 0 and 100000), -- AI replies a day, to cap the bill
   updated_at timestamptz not null default now()
 );
-insert into public.ai_settings default values;
-create trigger touch before update on public.ai_settings for each row execute function private.touch();
+insert into public.chat_settings default values;
+create trigger touch before update on public.chat_settings for each row execute function private.touch();
 
 create table public.chat_faqs (
   id uuid primary key default gen_random_uuid(),
   question text not null check (length(question) between 3 and 300),
   answer text not null check (length(answer) between 2 and 2000),
+  keywords text not null default '' check (length(keywords) <= 500), -- other ways people ask, separated by commas
   is_active boolean not null default true,
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
@@ -35,8 +36,9 @@ create table public.chat_sessions (
   name text,
   email text,
   phone text,
-  status text not null default 'ai' check (status in ('ai', 'waiting', 'human', 'resolved')),
+  status text not null default 'bot' check (status in ('bot', 'waiting', 'human', 'resolved')),
   assigned_to uuid references public.admin_users (user_id) on delete set null,
+  context jsonb not null default '{}', -- what the customer has told the assistant: use, taste, budget
   started_on text, -- page the chat began on
   customer_seen_at timestamptz not null default now(),
   admin_seen_at timestamptz,
@@ -51,7 +53,7 @@ create table public.chat_messages (
   role text not null check (role in ('customer', 'assistant', 'agent', 'system')),
   body text not null default '',
   cards jsonb not null default '[]',
-  meta jsonb not null default '{}', -- topic, time taken, tokens, whether it failed or couldn't answer
+  meta jsonb not null default '{}', -- topic, whether the assistant understood, what it couldn't answer
   helpful boolean,
   author_id uuid,
   created_at timestamptz not null default now()
@@ -91,7 +93,7 @@ create table public.support_tickets (
 create index support_tickets_status_idx on public.support_tickets (status, created_at desc);
 create index support_tickets_session_idx on public.support_tickets (session_id);
 
-create trigger audit after insert or update or delete on public.ai_settings for each row execute function private.write_audit();
+create trigger audit after insert or update or delete on public.chat_settings for each row execute function private.write_audit();
 create trigger audit after insert or update or delete on public.chat_faqs for each row execute function private.write_audit();
 create trigger audit after update on public.support_tickets for each row execute function private.write_audit();
 
@@ -131,13 +133,11 @@ begin
   return jsonb_build_object(
     'chats', (select count(*) from public.chat_sessions where created_at >= since),
     'handed_over', (select count(distinct session_id) from public.support_tickets where created_at >= since),
-    'ai_replies', (select count(*) from public.chat_messages where role = 'assistant' and created_at >= since and meta ? 'ms'),
-    'avg_ms', (select round(avg((meta ->> 'ms')::numeric)) from public.chat_messages where role = 'assistant' and created_at >= since and meta ? 'ms'),
-    'failed', (select count(*) from public.chat_messages where role = 'assistant' and created_at >= since and meta ->> 'fallback' = 'error'),
+    'replies', (select count(*) from public.chat_messages where role = 'assistant' and created_at >= since and meta ? 'understood'),
+    'understood', (select count(*) from public.chat_messages where role = 'assistant' and created_at >= since and meta ->> 'understood' = 'true'),
+    'failed', (select count(*) from public.chat_messages where role = 'assistant' and created_at >= since and meta ? 'failed'),
     'helpful', (select count(*) from public.chat_messages where helpful and created_at >= since),
     'unhelpful', (select count(*) from public.chat_messages where not helpful and created_at >= since),
-    'tokens_in', (select coalesce(sum((meta ->> 'in')::bigint), 0) from public.chat_messages where created_at >= since),
-    'tokens_out', (select coalesce(sum((meta ->> 'out')::bigint), 0) from public.chat_messages where created_at >= since),
     'topics', (select coalesce(jsonb_agg(to_jsonb(t) order by t.n desc), '[]') from (select meta ->> 'topic' as topic, count(*) n,
         (array_agg(left(body, 140) order by id desc))[1:3] as examples from public.chat_messages
         where role = 'customer' and created_at >= since and meta ? 'topic' group by 1) t),

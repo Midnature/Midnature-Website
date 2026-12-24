@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { MonthsChart } from "@/components/admin/months-chart";
 import { Period } from "@/components/admin/period";
 import { Badge, Empty, PageHead, Panel } from "@/components/ui";

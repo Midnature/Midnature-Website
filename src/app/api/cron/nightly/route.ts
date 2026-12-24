@@ -1,9 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { serviceClient } from "@/lib/supabase/service";
 
-/** Runs at 1 am India time: frees unpaid orders, places club deliveries that are due, and saves last month's report if it isn't there yet. */
+/** Run by worker/index.ts at 1 am India time, never over the internet: frees unpaid orders, places club deliveries that are due, and saves last month's report if it isn't there yet. */
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.SUPABASE_SECRET_KEY;
   const given = Buffer.from(request.headers.get("authorization") ?? "");
   const want = Buffer.from(`Bearer ${secret}`);
   if (!secret || given.length !== want.length || !timingSafeEqual(given, want)) return new Response("Not allowed", { status: 401 });

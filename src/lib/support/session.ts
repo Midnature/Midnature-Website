@@ -3,17 +3,18 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { getUser } from "@/lib/auth";
 import { serviceClient } from "@/lib/supabase/service";
+import type { Memory } from "./brain";
 import type { Card, ChatMessage, ChatState } from "./types";
 
 const COOKIE = "mn_chat";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-export type Session = { id: string; user_id: string | null; name: string | null; email: string | null; phone: string | null; status: ChatState["status"] };
+export type Session = { id: string; user_id: string | null; name: string | null; email: string | null; phone: string | null; status: ChatState["status"]; context: Memory | null };
 
 /** The chat belonging to this browser. The cookie can't be read by scripts, and only its hash is stored. */
 export async function findSession(): Promise<Session | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token || token.length > 100) return null;
-  const { data } = await serviceClient().from("chat_sessions").select("id, user_id, name, email, phone, status").eq("token_hash", hash(token)).gte("last_message_at", new Date(Date.now() - 7 * 864e5).toISOString()).maybeSingle();
+  const { data } = await serviceClient().from("chat_sessions").select("id, user_id, name, email, phone, status, context").eq("token_hash", hash(token)).gte("last_message_at", new Date(Date.now() - 7 * 864e5).toISOString()).maybeSingle();
   if (!data) return null;
   const user = await getUser();
   // A chat started by one account is never shown to another on a shared computer.
@@ -30,9 +31,9 @@ export async function startSession(page: string): Promise<Session> {
   const user = await getUser();
   const db = serviceClient();
   const profile = user ? (await db.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle()).data : null;
-  const { data, error } = await db.from("chat_sessions").insert({ token_hash: hash(token), user_id: user?.id ?? null, email: user?.email ?? null, name: profile?.full_name ?? null, phone: profile?.phone ?? null, started_on: page.slice(0, 200) }).select("id, user_id, name, email, phone, status").single();
+  const { data, error } = await db.from("chat_sessions").insert({ token_hash: hash(token), user_id: user?.id ?? null, email: user?.email ?? null, name: profile?.full_name ?? null, phone: profile?.phone ?? null, started_on: page.slice(0, 200) }).select("id, user_id, name, email, phone, status, context").single();
   if (error) throw new Error(error.message);
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_SITE_URL?.startsWith("http://"), path: "/", maxAge: 7 * 86400 });
+  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.SITE_URL?.startsWith("http://"), path: "/", maxAge: 7 * 86400 });
   return data as Session;
 }
 
@@ -46,9 +47,9 @@ export async function say(session: string, role: ChatMessage["role"], body: stri
 
 export async function chatState(s: Session | null, after = 0): Promise<ChatState> {
   const db = serviceClient();
-  const [user, settings] = await Promise.all([getUser(), db.from("ai_settings").select("human_enabled").single()]);
+  const [user, settings] = await Promise.all([getUser(), db.from("chat_settings").select("human_enabled").single()]);
   const base = { signedIn: !!user, human: settings.data?.human_enabled ?? false };
-  if (!s) return { ...base, status: "ai", messages: [], contact: { name: null, email: user?.email ?? null, phone: null }, ticket: null };
+  if (!s) return { ...base, status: "bot", messages: [], contact: { name: null, email: user?.email ?? null, phone: null }, ticket: null };
   const [m, t] = await Promise.all([
     db.from("chat_messages").select("id, role, body, cards, helpful, created_at").eq("session_id", s.id).gt("id", after).order("id", { ascending: false }).limit(120),
     db.from("support_tickets").select("number, status").eq("session_id", s.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),

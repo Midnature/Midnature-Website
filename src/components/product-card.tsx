@@ -1,7 +1,7 @@
 "use client";
 import { ShoppingBag, Star, Zap } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NotifyMe } from "@/components/small-forms";

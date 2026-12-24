@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 import { getStore } from "@/lib/catalog";
 import { rupees } from "@/lib/format";
 
-export const revalidate = 60;
 export const metadata: Metadata = { title: "Shipping and returns", description: "How MIDNATURE orders are delivered, and what happens if something goes wrong.", alternates: { canonical: "/shipping-returns" } };
 export default async function Shipping() {
   const { settings: s } = await getStore();

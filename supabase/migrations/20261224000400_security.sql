@@ -114,9 +114,9 @@ create policy "Admins delete reviews" on public.reviews for delete to authentica
 -- ------------------------------------------------------------------ admin only
 grant select on public.admin_users, public.business_settings, public.inventory, public.stock_movements, public.coupons, public.payments,
   public.refunds, public.expense_categories, public.expenses, public.monthly_reports, public.contact_enquiries,
-  public.newsletter_subscribers, public.product_alerts, public.audit_log, public.ai_settings, public.chat_faqs, public.chat_sessions,
+  public.newsletter_subscribers, public.product_alerts, public.audit_log, public.chat_settings, public.chat_faqs, public.chat_sessions,
   public.chat_messages, public.support_tickets to authenticated;
-grant update on public.ai_settings to authenticated;
+grant update on public.chat_settings to authenticated;
 grant insert, update, delete on public.chat_faqs to authenticated;
 grant update (status, assigned_to, admin_seen_at) on public.chat_sessions to authenticated;
 grant update (status, assigned_to, note, resolved_at) on public.support_tickets to authenticated;
@@ -132,7 +132,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['admin_users', 'business_settings', 'inventory', 'stock_movements', 'coupons', 'payments', 'refunds',
-    'expense_categories', 'expenses', 'monthly_reports', 'contact_enquiries', 'newsletter_subscribers', 'product_alerts', 'audit_log', 'ai_settings', 'chat_faqs', 'chat_sessions',
+    'expense_categories', 'expenses', 'monthly_reports', 'contact_enquiries', 'newsletter_subscribers', 'product_alerts', 'audit_log', 'chat_settings', 'chat_faqs', 'chat_sessions',
     'chat_messages', 'support_tickets', 'chat_codes'] loop
     execute format('create policy "Admins only" on public.%I for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()))', t);
   end loop;

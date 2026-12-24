@@ -6,9 +6,7 @@ import { FilterGrid } from "@/components/filter-grid";
 import { Page } from "@/components/page";
 import { getAllReviews, getCategories, getProducts } from "@/lib/catalog";
 
-export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
-export const generateStaticParams = async () => (await getCategories()).map(({ slug }) => ({ slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

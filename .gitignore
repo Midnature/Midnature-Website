@@ -33,8 +33,11 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# vercel
-.vercel
+# cloudflare
+.open-next/
+.wrangler/
+.dev.vars*
+cloudflare-env.d.ts
 
 # typescript
 *.tsbuildinfo
@@ -42,3 +45,4 @@ next-env.d.ts
 
 # keep the template
 !.env.example
+!.env.production

@@ -2,7 +2,7 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState } from "react";
 import { FlyingBee } from "./decor";
 

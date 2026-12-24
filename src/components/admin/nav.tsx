@@ -1,12 +1,12 @@
 "use client";
 import { BarChart3, Boxes, ChefHat, ClipboardList, FileText, FlaskConical, FolderTree, Headset, LayoutDashboard, LogOut, Mail, Megaphone, Menu, Package, Printer, Receipt, Repeat, ScrollText, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logout } from "@/app/auth/actions";
 
 const GROUPS = [
-  { name: "Sell", links: [["/admin", "Dashboard", LayoutDashboard], ["/admin/orders", "Orders", ClipboardList], ["/admin/customers", "Customers", Users], ["/admin/club", "Harvest Club", Repeat], ["/admin/support", "AI support", Headset], ["/admin/enquiries", "Enquiries", Mail], ["/admin/reviews", "Reviews", Star]] },
+  { name: "Sell", links: [["/admin", "Dashboard", LayoutDashboard], ["/admin/orders", "Orders", ClipboardList], ["/admin/customers", "Customers", Users], ["/admin/club", "Harvest Club", Repeat], ["/admin/support", "Chat support", Headset], ["/admin/enquiries", "Enquiries", Mail], ["/admin/reviews", "Reviews", Star]] },
   { name: "Products", links: [["/admin/products", "Products", Package], ["/admin/categories", "Categories", FolderTree], ["/admin/inventory", "Inventory", Boxes]] },
   { name: "Money", links: [["/admin/invoices", "Invoices", FileText], ["/admin/expenses", "Expenses", Receipt], ["/admin/reports", "Reports", BarChart3], ["/admin/print", "Printing centre", Printer]] },
   { name: "Promote", links: [["/admin/coupons", "Coupons", TicketPercent], ["/admin/announcements", "Announcements", Megaphone], ["/admin/recipes", "Recipes", ChefHat], ["/admin/lab-reports", "Lab reports", FlaskConical]] },

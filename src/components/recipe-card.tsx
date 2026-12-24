@@ -1,6 +1,6 @@
 import { Clock } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Recipe } from "@/lib/catalog";
 import { RecipeArt } from "./recipe-art";
 

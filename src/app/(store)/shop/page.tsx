@@ -3,7 +3,6 @@ import { FilterGrid } from "@/components/filter-grid";
 import { Page, Title } from "@/components/page";
 import { getAllReviews, getCategories, getProducts } from "@/lib/catalog";
 
-export const revalidate = 60;
 export const metadata: Metadata = { title: "Shop honey, combos and ghee", description: "Every honey, combo and pantry staple from MIDNATURE.", alternates: { canonical: "/shop" } };
 
 export default async function Shop() {

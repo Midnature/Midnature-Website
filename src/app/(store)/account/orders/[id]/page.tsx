@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/file-link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -29,7 +30,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ id: s
         <div className="space-y-6">
           <Panel title="Progress"><div className="space-y-3"><Tracking order={o} /><Timeline events={o.order_events.sort((x: { id: number }, y: { id: number }) => x.id - y.id)} /></div></Panel>
           <Panel title="Delivery address"><address className="text-sm not-italic">{a.full_name}<br />{[a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).join(", ")}<br />{a.phone}</address></Panel>
-          {o.documents.length > 0 && <Panel title="Documents"><ul className="space-y-2 text-sm">{o.documents.map((d: { id: string; kind: string; number: string; status: string }) => <li key={d.id}><a className="link" href={`/account/documents/${d.id}`}>{label(d.kind)} {d.number}</a>{d.status === "cancelled" && " (cancelled)"}</li>)}</ul></Panel>}
+          {o.documents.length > 0 && <Panel title="Documents"><ul className="space-y-2 text-sm">{o.documents.map((d: { id: string; kind: string; number: string; status: string }) => <li key={d.id}><FileLink className="link" href={`/account/documents/${d.id}`}>{label(d.kind)} {d.number}</FileLink>{d.status === "cancelled" && " (cancelled)"}</li>)}</ul></Panel>}
         </div>
       </div>
     </Page>

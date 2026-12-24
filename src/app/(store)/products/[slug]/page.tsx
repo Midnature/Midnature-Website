@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { NotifyMe } from "@/components/small-forms";
 import { Page } from "@/components/page";
@@ -9,9 +9,7 @@ import { getProduct, getProducts, getReviews } from "@/lib/catalog";
 import { siteUrl } from "@/lib/env";
 import { date } from "@/lib/format";
 
-export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
-export const generateStaticParams = async () => (await getProducts()).map(({ slug }) => ({ slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getProduct((await params).slug);

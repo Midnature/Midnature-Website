@@ -5,9 +5,8 @@ import { useState } from "react";
 /** Opens the browser's print dialog for a PDF without leaving the page. */
 export function printPdf(url: string) {
   return new Promise<void>((resolve, reject) => {
-    fetch(url).then(async (r) => {
-      if (!r.ok || !r.headers.get("content-type")?.includes("pdf")) throw new Error((await r.text()).slice(0, 200) || "That couldn't be made");
-      const src = URL.createObjectURL(await r.blob());
+    import("@/lib/pdf/make").then((m) => m.makeFile(url)).then(({ blob }) => {
+      const src = URL.createObjectURL(blob);
       const f = document.createElement("iframe");
       f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
       f.src = src;

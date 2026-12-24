@@ -2,7 +2,7 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Headset, MessageCircle, Minus, SendHorizontal, Tag, ThumbsDown, ThumbsUp, Truck } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Drop } from "@/components/brand";
@@ -47,7 +47,7 @@ function OrderView({ o }: { o: OrderCard }) {
   );
 }
 
-function CardView({ card: c, live, state, refresh }: { card: Card; live: boolean; state: ChatState; refresh: () => Promise<void> }) {
+function CardView({ card: c, live, state, refresh, send }: { card: Card; live: boolean; state: ChatState; send?: (m: string) => void; refresh: () => Promise<void> }) {
   const [done, setDone] = useState(false);
   if (c.type === "products") return (
     <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">{c.items.map((p) => { const v = p.sizes.find((s) => s.available > 0) ?? p.sizes[0]; return (
@@ -63,6 +63,7 @@ function CardView({ card: c, live, state, refresh }: { card: Card; live: boolean
   if (c.type === "order") return <OrderView o={c.order} />;
   if (c.type === "links") return <div className="flex flex-wrap gap-2">{c.items.map((l) => <Link key={l.href} href={l.href} className={`${small} border border-gold bg-white hover:bg-gold-wash`}>{l.label}</Link>)}</div>;
   if (!live) return null; // old forms disappear once the chat has moved on
+  if (c.type === "replies") return <div className="flex flex-wrap gap-2">{c.items.map((r) => <button key={r} onClick={() => send?.(r)} className={`${small} border border-gold bg-white hover:bg-gold-wash`}>{r}</button>)}</div>;
   if (c.type === "track") return <MiniForm button="Find my order" onSend={async (f) => { await post("/track", { number: f.number, phone: f.phone }); await refresh(); }}><Input label="Order number" name="number" required autoComplete="off" placeholder="MN261224-ABC234" /><Input label="Phone number on the order" name="phone" type="tel" required autoComplete="tel" /></MiniForm>;
   if (c.type === "code") return <MiniForm button="Show my order" onSend={async (f) => { await post("/verify", { code: f.code }); await refresh(); }}><Input label="6-digit code from your email" name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" /><p className="text-xs text-muted">Nothing after a minute? Check spam, and that the order number and phone are right.</p></MiniForm>;
   if (c.type === "handoff" && state.human) return <Handoff state={state} reason={c.reason} refresh={refresh} />;
@@ -77,7 +78,7 @@ const Handoff = ({ state, reason, refresh }: { state: ChatState; reason?: string
   </MiniForm>
 );
 
-export function ChatWidget({ welcome }: { welcome: string }) {
+export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudge: boolean }) {
   const path = usePathname();
   const cart = useCart();
   const [open, setOpen] = useState(false);
@@ -107,11 +108,11 @@ export function ChatWidget({ welcome }: { welcome: string }) {
     return () => clearTimeout(t);
   }, [show]);
   useEffect(() => { // one quiet offer of help a visit, only where people are deciding
-    if (open || !/^\/(products|collections|shop|cart|checkout)/.test(path)) return;
+    if (!mayNudge || open || !/^\/(products|collections|shop|cart|checkout)/.test(path)) return;
     try { if (sessionStorage.getItem("mn-chat-nudged")) return; } catch { return; }
     const t = setTimeout(() => { setNudge(true); try { sessionStorage.setItem("mn-chat-nudged", "1"); } catch {} }, path.startsWith("/checkout") ? 60000 : 35000);
     return () => clearTimeout(t);
-  }, [open, path]);
+  }, [open, path, mayNudge]);
   const status = state?.status;
   useEffect(() => { // a person may be typing back
     if (!open || (status !== "waiting" && status !== "human")) return;
@@ -146,7 +147,7 @@ export function ChatWidget({ welcome }: { welcome: string }) {
         {open && (
           <motion.section role="dialog" aria-label="Chat with MIDNATURE" onKeyDown={(e) => { if (e.key === "Escape") show(false); }} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.3, ease: [0.22, 0.8, 0.3, 1] }}
             className="fixed z-50 flex flex-col overflow-hidden border-gold bg-cream shadow-2xl max-sm:inset-0 sm:right-4 sm:bottom-4 sm:h-[min(42rem,calc(100dvh-2rem))] sm:w-[25rem] sm:rounded-3xl sm:border">
-            <header className="forest flex items-center gap-3 px-4 py-3 text-white"><span className="grid size-10 place-items-center rounded-full border border-gold/50 bg-brand text-gold"><Drop className="h-5" /></span><div className="flex-1"><p className="font-serif text-lg leading-tight font-bold">MID<span className="text-gold">NATURE</span></p><p className="text-xs text-white/80">{status === "human" ? "A person from our team is helping" : status === "waiting" ? "Waiting for our team" : "AI shopping assistant"}</p></div><button onClick={() => show(false)} aria-label="Minimise chat" className="rounded-full p-2 hover:bg-white/15"><Minus aria-hidden /></button></header>
+            <header className="forest flex items-center gap-3 px-4 py-3 text-white"><span className="grid size-10 place-items-center rounded-full border border-gold/50 bg-brand text-gold"><Drop className="h-5" /></span><div className="flex-1"><p className="font-serif text-lg leading-tight font-bold">MID<span className="text-gold">NATURE</span></p><p className="text-xs text-white/80">{status === "human" ? "A person from our team is helping" : status === "waiting" ? "Waiting for our team" : "Automated shopping assistant"}</p></div><button onClick={() => show(false)} aria-label="Minimise chat" className="rounded-full p-2 hover:bg-white/15"><Minus aria-hidden /></button></header>
             <div ref={log} role="log" aria-live="polite" className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
               <div className="max-w-[88%] rounded-2xl rounded-tl-sm bg-white p-4 whitespace-pre-line shadow-sm">{welcome}</div>
               {messages.map((m, i) => { const live = i === messages.length - 1 && !pending; return (
@@ -154,7 +155,7 @@ export function ChatWidget({ welcome }: { welcome: string }) {
                   {m.role === "system" ? <p className="rounded-xl bg-gold-wash p-3 text-center text-sm">{m.body}</p> : m.role === "customer" ? <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-sm bg-brand px-4 py-2.5 break-words whitespace-pre-line text-white">{m.body}</p> : m.body && (
                     <div className="max-w-[88%]">{m.role === "agent" && <p className="mb-1 text-xs font-semibold text-honey">MIDNATURE team</p>}<p className={`w-fit rounded-2xl rounded-tl-sm px-4 py-2.5 break-words whitespace-pre-line shadow-sm ${m.role === "agent" ? "border border-gold bg-white" : "bg-white"}`}>{m.body}</p>
                       {m.role === "assistant" && live && <div className="mt-1 flex gap-1 text-muted">{([true, false] as const).map((v) => <button key={String(v)} aria-label={v ? "This helped" : "This didn't help"} aria-pressed={m.helpful === v} className="rounded-full p-1.5 hover:bg-white aria-pressed:text-honey" onClick={async () => { setState((s) => s && { ...s, messages: s.messages.map((x) => (x.id === m.id ? { ...x, helpful: v } : x)) }); await post("/feedback", { id: m.id, helpful: v }).catch(() => {}); }}>{v ? <ThumbsUp aria-hidden size={14} /> : <ThumbsDown aria-hidden size={14} />}</button>)}</div>}</div>)}
-                  {m.cards.map((c, n) => <CardView key={n} card={c} live={live && !form} state={state!} refresh={refresh} />)}
+                  {m.cards.map((c, n) => <CardView key={n} card={c} live={live && !form} state={state!} refresh={refresh} send={send} />)}
                 </div>); })}
               {messages.length === 0 && !pending && !form && <div className="flex flex-wrap gap-2">{QUICK.filter(([n]) => n !== "Talk to support" || state?.human !== false).map(([name, m]) => <button key={name} className={`${small} border border-gold bg-white hover:bg-gold-wash`} onClick={() => (m ? send(m) : name === "Track my order" ? (state?.signedIn ? send("Where is my order?") : setForm("track")) : setForm("handoff"))}>{name}</button>)}</div>}
               {pending && <><p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-sm bg-brand px-4 py-2.5 break-words whitespace-pre-line text-white">{pending}</p>{!person && <div role="status" className="flex w-fit gap-1.5 rounded-2xl rounded-tl-sm bg-white px-4 py-4 shadow-sm"><span className="sr-only">The assistant is typing</span>{[0, 1, 2].map((d) => <motion.span key={d} aria-hidden="true" className="size-2 rounded-full bg-gold" animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1, repeat: Infinity, delay: d * 0.18 }} />)}</div>}</>}
@@ -165,7 +166,7 @@ export function ChatWidget({ welcome }: { welcome: string }) {
             </div>
             <form className="border-t border-line bg-white p-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
               <div className="flex items-end gap-2"><label htmlFor="chat-text" className="sr-only">Your message</label><textarea ref={field} id="chat-text" rows={1} maxLength={1000} value={text} placeholder="Ask in English or हिन्दी" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} className="field max-h-28 min-h-11 flex-1 resize-none rounded-2xl! field-sizing-content" /><button aria-label="Send" disabled={!text.trim() || !!pending} className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-brand-dark transition-colors hover:bg-gold-light disabled:opacity-40"><SendHorizontal aria-hidden size={19} /></button></div>
-              <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><p>{person ? "Messages go to our team" : "AI can make mistakes. Don't share card or bank details."}</p>{!person && state?.human && <button type="button" className="link shrink-0" onClick={() => setForm("handoff")}>Talk to a person</button>}</div>
+              <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><p>{person ? "Messages go to our team" : "Don't share card, bank or OTP details here."}</p>{!person && state?.human && <button type="button" className="link shrink-0" onClick={() => setForm("handoff")}>Talk to a person</button>}</div>
             </form>
           </motion.section>
         )}

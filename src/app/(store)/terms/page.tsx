@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 
 export const metadata: Metadata = { title: "Terms and conditions", description: "The terms for buying from MIDNATURE.", alternates: { canonical: "/terms" } };

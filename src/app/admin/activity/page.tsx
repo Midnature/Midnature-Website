@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Empty, PageHead } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime, label } from "@/lib/format";

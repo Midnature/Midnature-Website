@@ -1,6 +1,6 @@
 import { ArrowRight, Camera, Check, Clock, Droplets, FileCheck2, FlaskConical, Leaf, PackageSearch, ReceiptText, ShieldCheck, Sparkles, Sprout, Star, Wallet } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Clouds, Comb, Farm, FlyingBee, Hexes, Mandala, Sprig } from "@/components/decor";
 import { FilterGrid } from "@/components/filter-grid";
 import { Hero } from "@/components/hero";
@@ -14,7 +14,6 @@ import { getAllReviews, getCategories, getLabReports, getPlans, getProducts, get
 import { siteUrl } from "@/lib/env";
 import { date, rupees } from "@/lib/format";
 
-export const revalidate = 60;
 
 const STORY = [
   { n: 1, t: "The disconnect", d: "Pesticides and single-crop farming strip wildflower habitat across rural India.", c: "bg-bad-wash text-bad" },
@@ -118,7 +117,7 @@ export default async function Home() {
       )}
 
       {plans.length > 0 && (
-        <section className="relative overflow-hidden border-t border-line bg-sand/60 py-16 lg:py-24">
+        <section id="club" className="relative overflow-hidden border-t border-line bg-sand/60 py-16 lg:py-24">
           <div className="wrap relative">
             <Head mid kicker="Harvest Club" title="Subscribe & Save Every Month" text={<>Pause, skip or cancel any time. <strong className="rounded-full bg-gold-wash px-3 py-1 text-base font-bold whitespace-nowrap text-brand">Cash on delivery</strong></>} />
             <ul className={`mx-auto mt-14 grid items-stretch gap-8 ${plans.length === 1 ? "max-w-md" : plans.length === 2 ? "max-w-4xl lg:grid-cols-2" : "lg:grid-cols-3"}`}>

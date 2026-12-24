@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { Badge, Empty, PageHead, Panel } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";

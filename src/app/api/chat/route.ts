@@ -2,11 +2,9 @@ import { z } from "zod";
 import { itemsSchema } from "@/lib/checkout";
 import { withinLimit } from "@/lib/server-utils";
 import { serviceClient } from "@/lib/supabase/service";
-import { aiReady, answer, fallback, topic } from "@/lib/support/brain";
+import { answer, simple, topic } from "@/lib/support/brain";
 import { chatState, findSession, say, startSession } from "@/lib/support/session";
-import type { ChatMessage } from "@/lib/support/types";
 
-export const maxDuration = 60;
 const down = () => Response.json({ error: "Chat isn't available right now. Please use the contact page." }, { status: 503 });
 
 export async function GET(request: Request) {
@@ -28,30 +26,25 @@ export async function POST(request: Request) {
   try {
     if (!(await withinLimit("chat", 40, 600))) return Response.json({ error: "You're sending messages very quickly. Take a short break and try again." }, { status: 429 });
     const db = serviceClient();
-    const { data: settings } = await db.from("ai_settings").select("chat_enabled, ai_enabled, daily_limit").single();
+    const { data: settings } = await db.from("chat_settings").select("chat_enabled, assistant_enabled, human_enabled").single();
     if (!settings?.chat_enabled) return down();
     const s = (await findSession()) ?? (await startSession(page));
     await say(s.id, "customer", message, [], { topic: topic(message) });
 
-    // With a person, or waiting for one, the AI stays out of it.
+    // With a person, or waiting for one, the assistant stays out of it.
     if (s.status === "human" || s.status === "waiting") return Response.json({ ok: true });
-    if (s.status === "resolved") await db.from("chat_sessions").update({ status: "ai" }).eq("id", s.id);
+    if (s.status === "resolved") await db.from("chat_sessions").update({ status: "bot" }).eq("id", s.id);
 
-    const midnight = new Date(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+05:30").toISOString();
-    const [{ data: history }, { count: today }, { count: here }] = await Promise.all([
-      db.from("chat_messages").select("id, role, body, cards, helpful, created_at").eq("session_id", s.id).neq("role", "system").order("id", { ascending: false }).limit(24),
-      db.from("chat_messages").select("id", { count: "exact", head: true }).eq("role", "assistant").gte("created_at", midnight).not("meta->ms", "is", null),
-      db.from("chat_messages").select("id", { count: "exact", head: true }).eq("session_id", s.id).eq("role", "assistant").gte("created_at", midnight),
-    ]);
     let r;
-    if (!settings.ai_enabled || !aiReady()) r = await fallback(message, "off");
-    else if ((today ?? 0) >= settings.daily_limit || (here ?? 0) >= 80) r = await fallback(message, "limit");
+    if (!settings.assistant_enabled) r = simple(settings.human_enabled);
     else {
       try {
-        r = await answer(s, (history ?? []).reverse() as ChatMessage[], { items: cart.items, coupon: cart.coupon ?? null }, page);
+        const { memory, ...reply } = await answer(s, message, { items: cart.items, coupon: cart.coupon ?? null });
+        r = reply;
+        await db.from("chat_sessions").update({ context: memory }).eq("id", s.id);
       } catch (e) {
         console.error("Assistant failed", e);
-        r = await fallback(message, "error");
+        r = { ...simple(settings.human_enabled), meta: { simple: true, failed: true } };
       }
     }
     await say(s.id, "assistant", r.text, r.cards, r.meta);

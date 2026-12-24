@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { after } from "next/server";
@@ -25,7 +26,11 @@ const money = (f: FormData, k: string, name: string) => { const p = toPaise(f.ge
 const moneyOrNull = (f: FormData, k: string, name: string) => (text(f, k) ? money(f, k, name) : null);
 const whole = (f: FormData, k: string, name: string) => { const v = text(f, k); if (!v) return null; if (!/^-?\d{1,7}$/.test(v)) throw new Bad(`${name} should be a whole number`); return Number(v); };
 class Bad extends Error {}
-const refresh = () => revalidatePath("/", "layout");
+const refresh = async () => {
+  revalidatePath("/", "layout");
+  // For two minutes this person skips the one-minute page cache, so they see their own change on the shop.
+  (await cookies()).set("mn_fresh", "1", { maxAge: 120, path: "/", httpOnly: true, sameSite: "lax" });
+};
 
 type Db = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
 async function run(ok: string, work: (db: Db) => PromiseLike<{ error: { code?: string; message: string } | null } | void>): Promise<FormState> {
@@ -37,7 +42,7 @@ async function run(ok: string, work: (db: Db) => PromiseLike<{ error: { code?: s
     if (e instanceof Bad) return { error: e.message };
     throw e;
   }
-  refresh();
+  await refresh();
   return { ok, at: Date.now() };
 }
 
@@ -68,7 +73,7 @@ export async function refundOrder(_: FormState, f: FormData): Promise<FormState>
   if (byAmount && !amount) return { error: "Enter the amount to refund" };
   const { data: r, error } = await db.rpc("admin_begin_refund", { p_order: order, p_lines: items, p_delivery: on(f, "delivery"), p_amount: amount, p_method: how, p_reason: text(f, "reason") });
   if (error) return { error: dbMessage(error) };
-  refresh();
+  await refresh();
   if (how !== "razorpay") {
     const { error } = await db.rpc("finish_refund", { p_refund: r.id, p_reference: text(f, "reference") });
     return error ? { error: dbMessage(error) } : { ok: "Refund recorded and credit note issued", at: Date.now() };
@@ -99,11 +104,11 @@ export async function checkRefund(_: FormState, f: FormData): Promise<FormState>
     if (!found) {
       if (Date.now() - Date.parse(r.created_at) < 5 * 60e3) return { error: "Razorpay has no record of it yet. Check again in five minutes." };
       await serviceClient().rpc("fail_refund", { p_refund: r.id, p_message: "Razorpay never received it" });
-      refresh();
+      await refresh();
       return { ok: "Razorpay never received this refund, so it has been undone. You can refund again." };
     }
     const { error } = await settleRefund(r.id, found);
-    refresh();
+    await refresh();
     return error ? { error: dbMessage(error) } : { ok: `Razorpay says: ${found.status}`, at: Date.now() };
   } catch (e) {
     return { error: (e as Error).message };
@@ -133,7 +138,7 @@ export async function saveProduct(input: ProductInput): Promise<{ id?: string; e
   const { data, error } = await db.rpc("admin_save_product", { p });
   if (error) return { error: dbMessage(error) };
   if (before?.data) await tidyMedia(db, [before.data.video_url, ...before.data.product_images.map((i) => i.url)], [p.video_url, ...p.images.map((i) => i.url)]);
-  refresh();
+  await refresh();
   return { id: data };
 }
 
@@ -143,7 +148,7 @@ async function tidyMedia(db: Db, old: (string | null)[], now: (string | null)[])
     const m = /\/storage\/v1\/object\/public\/(product-images|product-videos)\/(.+)$/.exec(url);
     if (!m) continue;
     const [a, b, c] = await Promise.all([db.from("product_images").select("id", { count: "exact", head: true }).eq("url", url), db.from("products").select("id", { count: "exact", head: true }).eq("video_url", url), db.from("categories").select("id", { count: "exact", head: true }).eq("image_url", url)]);
-    if (!a.count && !b.count && !c.count) await db.storage.from(m[1]).remove([decodeURIComponent(m[2])]);
+    if (!a.count && !b.count && !c.count) await db.storage.from(m[1]).remove([m[2], m[2].replace(/-l\.webp$/, "-s.webp")].map(decodeURIComponent));
   }
 }
 
@@ -160,7 +165,7 @@ export async function removeProduct(_: FormState, f: FormData): Promise<FormStat
   const { supabase: db } = await requireAdmin();
   const { error } = await db.rpc("admin_archive_or_delete_product", { p_product: text(f, "id") });
   if (error) return { error: dbMessage(error) };
-  refresh();
+  await refresh();
   redirect("/admin/products");
 }
 export const archiveProduct = async (_: FormState, f: FormData) => run("Done", (db) => db.from("products").update(on(f, "restore") || text(f, "do") === "restore" ? { archived_at: null } : { archived_at: new Date().toISOString(), status: "draft" }).eq("id", text(f, "id")));
@@ -288,7 +293,7 @@ export async function replyToChat(_: FormState, f: FormData): Promise<FormState>
 export const setChat = async (_: FormState, f: FormData) =>
   run("Updated", async (db) => {
     const id = text(f, "id"), what = text(f, "do");
-    const status = { take: "human", ai: "ai", resolve: "resolved", waiting: "waiting" }[what];
+    const status = { take: "human", bot: "bot", resolve: "resolved", waiting: "waiting" }[what];
     if (!status) throw new Bad("Unknown action");
     const { user } = await requireAdmin();
     const r = await db.from("chat_sessions").update({ status, ...(what === "take" && { assigned_to: user.id }) }).eq("id", id);
@@ -300,7 +305,7 @@ export const setChat = async (_: FormState, f: FormData) =>
 export const saveTicket = async (_: FormState, f: FormData) => run("Ticket saved", (db) => db.from("support_tickets").update({ status: text(f, "status"), assigned_to: orNull(f, "assigned_to"), note: orNull(f, "note"), resolved_at: text(f, "status") === "resolved" ? new Date().toISOString() : null }).eq("id", text(f, "id")));
 export const saveFaq = async (_: FormState, f: FormData) =>
   run("Answer saved", (db) => {
-    const row = { question: text(f, "question"), answer: text(f, "answer"), is_active: on(f, "is_active"), sort_order: whole(f, "sort_order", "Position") ?? 0 };
+    const row = { question: text(f, "question"), answer: text(f, "answer"), keywords: text(f, "keywords"), is_active: on(f, "is_active"), sort_order: whole(f, "sort_order", "Position") ?? 0 };
     if (row.question.length < 3 || row.answer.length < 2) throw new Bad("Write the question and the answer");
     return text(f, "id") ? db.from("chat_faqs").update(row).eq("id", text(f, "id")) : db.from("chat_faqs").insert(row);
   });
@@ -315,5 +320,5 @@ export const saveAssistant = async (_: FormState, f: FormData) =>
       hours[d] = [a, b];
     }
     if (text(f, "welcome").length < 5) throw new Bad("Write a welcome message");
-    return db.from("ai_settings").update({ chat_enabled: on(f, "chat_enabled"), ai_enabled: on(f, "ai_enabled"), human_enabled: on(f, "human_enabled"), welcome: text(f, "welcome"), instructions: text(f, "instructions"), business_info: text(f, "business_info"), reply_note: orNull(f, "reply_note"), daily_limit: whole(f, "daily_limit", "Daily limit") ?? 0, hours }).eq("id", true);
+    return db.from("chat_settings").update({ chat_enabled: on(f, "chat_enabled"), assistant_enabled: on(f, "assistant_enabled"), guide_enabled: on(f, "guide_enabled"), nudge_enabled: on(f, "nudge_enabled"), human_enabled: on(f, "human_enabled"), welcome: text(f, "welcome"), business_info: text(f, "business_info"), reply_note: orNull(f, "reply_note"), hours }).eq("id", true);
   });

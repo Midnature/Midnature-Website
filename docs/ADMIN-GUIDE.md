@@ -47,12 +47,14 @@ The GST report is for your accountant. This site doesn't file returns.
 
 Orders are placed automatically each night when they're due. For a members' discount, make a coupon and tick **Harvest Club members only**.
 
-## AI support
+## Chat support
 
 - **Conversations** lists every chat. "Needs a person" comes first, and the menu shows how many are waiting.
-- **Replying takes the chat over:** the AI stays quiet until you press **Hand back to the AI**. If the customer has left, your reply is emailed.
-- **Questions and statistics** shows what people ask, and what the assistant couldn't answer. Press **Add answer** and it knows from the next message.
-- It already knows live products, prices, stock, delivery and policies. Put other facts in Business information, and only true ones.
+- **Replying takes the chat over:** the assistant stays quiet until you press **Hand back to the assistant**. If the customer has left, your reply is emailed.
+- **Questions and statistics** shows what people ask, and what the assistant couldn't answer. Press **Add answer** and it knows from the next message. Do this every few days at first: it is how the assistant gets better.
+- **It isn't AI.** It recognises words and phrases in English, Hindi and Hinglish, looks up your live shop, and replies with set sentences. It won't make things up, but it can miss an unusual question. Then it says so and offers your team.
+- In **Other ways people ask**, add the words your customers use, in any language.
+- It already knows live products, prices, stock, delivery and policies. Put other facts in Business information, one on each line, and only true ones.
 - It only mentions coupons where you've ticked **The assistant may offer it**.
 - It can't change or cancel orders, refund, or alter prices. Those come to you.
 - To see an order, a customer signs in, or enters the order number and phone and then a code emailed to the address on the order. Never give order details to someone in chat just because they know the number.
@@ -60,3 +62,7 @@ Orders are placed automatically each night when they're due. For a members' disc
 ## Notify me and the newsletter
 
 The site collects the addresses. Sending is up to you: copy them from the product page or Enquiries into your email tool, using BCC.
+
+## When changes appear
+
+You see your own change on the shop at once. Other visitors may see the old page for a minute or so, and a page nobody has opened lately can show its old version once more. The cart and checkout always use the live price and stock.

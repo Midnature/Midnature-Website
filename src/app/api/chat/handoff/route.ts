@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!d.success) return Response.json({ error: d.error.issues[0].message }, { status: 400 });
   if (!(await withinLimit("handoff", 5, 3600))) return Response.json({ error: "You've sent several requests already. We have them, and we'll reply." }, { status: 429 });
   const db = serviceClient();
-  const { data: a } = await db.from("ai_settings").select("human_enabled, hours, reply_note").single();
+  const { data: a } = await db.from("chat_settings").select("human_enabled, hours, reply_note").single();
   if (!a?.human_enabled) return Response.json({ error: "Please use the contact page to reach us." }, { status: 503 });
   const s = (await findSession()) ?? (await startSession("/"));
   const { name, email, phone, message } = d.data;

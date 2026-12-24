@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/file-link";
 import { makeMonthlyReport } from "../actions";
 import { Period } from "@/components/admin/period";
 import { ActionForm, Submit } from "@/components/form";
@@ -18,7 +19,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const q = new URLSearchParams(r).toString();
   const [y, m] = today().split("-").map(Number);
   const last = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
-  const files = (base: string) => (["xlsx", "csv", "pdf"] as const).map((x) => <a key={x} className="btn-plain px-3!" href={`${base}&format=${x}&download=1`}>{x === "xlsx" ? "Excel" : x.toUpperCase()}</a>);
+  const files = (base: string) => (["xlsx", "csv", "pdf"] as const).map((x) => <FileLink key={x} className="btn-plain px-3!" href={`${base}&format=${x}`}>{x === "xlsx" ? "Excel" : x.toUpperCase()}</FileLink>);
   return (
     <>
       <PageHead title="Reports"><Period {...r} /></PageHead>

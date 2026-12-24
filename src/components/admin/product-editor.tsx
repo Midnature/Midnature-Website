@@ -1,7 +1,7 @@
 "use client";
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveProduct, type ProductInput } from "@/app/admin/actions";

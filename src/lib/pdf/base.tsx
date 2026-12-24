@@ -1,21 +1,18 @@
-import "server-only";
-import path from "node:path";
-import { Font, StyleSheet, Text, renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
-import type { ReactElement } from "react";
+import { Font, StyleSheet, Text } from "@react-pdf/renderer";
 
-const dir = path.join(process.cwd(), "src/assets/fonts");
+const dir = typeof window === "undefined" ? "" : `${window.location.origin}/fonts`;
 Font.register({
   family: "Noto",
   fonts: [
-    { src: path.join(dir, "NotoSans_400Regular.ttf"), fontWeight: 400 },
-    { src: path.join(dir, "NotoSans_600SemiBold.ttf"), fontWeight: 600 },
+    { src: `${dir}/NotoSans_400Regular.ttf`, fontWeight: 400 },
+    { src: `${dir}/NotoSans_600SemiBold.ttf`, fontWeight: 600 },
   ],
 });
 Font.register({
   family: "Deva",
   fonts: [
-    { src: path.join(dir, "NotoSansDevanagari_400Regular.ttf"), fontWeight: 400 },
-    { src: path.join(dir, "NotoSansDevanagari_400Regular.ttf"), fontWeight: 600 },
+    { src: `${dir}/NotoSansDevanagari_400Regular.ttf`, fontWeight: 400 },
+    { src: `${dir}/NotoSansDevanagari_400Regular.ttf`, fontWeight: 600 },
   ],
 });
 Font.registerHyphenationCallback((word) => [word]);
@@ -37,16 +34,5 @@ export const s = StyleSheet.create({
 });
 
 export const mm = (n: number) => (n * 72) / 25.4;
-
-export async function pdfResponse(doc: ReactElement<DocumentProps>, name: string, download: boolean) {
-  const body = await renderToBuffer(doc);
-  return new Response(new Uint8Array(body), {
-    headers: {
-      "content-type": "application/pdf",
-      "content-disposition": `${download ? "attachment" : "inline"}; filename="${name.replace(/[^\w.-]+/g, "-")}.pdf"`,
-      "cache-control": "private, no-store",
-    },
-  });
-}
 
 export const Brand = () => <Text style={s.brand}><Text style={{ color: "#10342a" }}>MID</Text><Text style={{ color: "#a67c2b" }}>NATURE</Text></Text>;

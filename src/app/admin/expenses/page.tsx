@@ -1,3 +1,4 @@
+import { FileLink } from "@/components/file-link";
 import { addExpenseCategory, saveExpense, voidExpense } from "../actions";
 import { Period } from "@/components/admin/period";
 import { ActionForm, Field, Submit } from "@/components/form";
@@ -23,7 +24,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
       <div className="grid gap-4 sm:grid-cols-2">{(b.gst_enabled || !!e?.claimable_gst_paise) && <Field label="Paid to"><input className="field" name="vendor" defaultValue={e?.vendor ?? ""} /></Field>}<Field label="Paid by"><select className="field" name="payment_method" defaultValue={e?.payment_method ?? "upi"}><option value="upi">UPI</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option></select></Field><Field label="Bill number"><input className="field" name="reference" defaultValue={e?.reference ?? ""} /></Field></div><Submit>Save expense</Submit></ActionForm>
   );
   return (
-    <><PageHead title="Expenses"><Period {...r} />{(["xlsx", "csv", "pdf"] as const).map((x) => <a key={x} className="btn-plain" href={`/admin/reports/download?report=expenses&format=${x}&download=1&${q}`}>{x.toUpperCase()}</a>)}</PageHead>
+    <><PageHead title="Expenses"><Period {...r} />{(["xlsx", "csv", "pdf"] as const).map((x) => <FileLink key={x} className="btn-plain" href={`/admin/reports/download?report=expenses&format=${x}&download=1&${q}`}>{x.toUpperCase()}</FileLink>)}</PageHead>
       <p className="mb-6 rounded-lg bg-gold-wash p-4 text-sm">Don&apos;t add the honey and ghee you buy for sale here. Enter those as <strong>Stock arrived</strong> in Inventory, so their cost is counted when each jar sells. Razorpay&apos;s fees are recorded for you.</p>
       <div className="grid items-start gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Panel title={`${rupees(list.reduce((n, e) => n + cost(e), 0))} spent`} flush>{list.length ? <ul className="divide-y divide-line">{list.map((e) => <li key={e.id}><details><summary className="grid grid-cols-[1fr_auto] gap-3 px-4 py-3 hover:bg-gold-wash"><span>{e.description}<span className="block text-sm text-muted">{date(e.spent_on)}, {e.category.name}{e.vendor && `, ${e.vendor}`}{e.payment_method && `, ${method(e.payment_method)}`}</span></span><span className="font-medium tabular-nums">{rupees(cost(e))}</span></summary><div className="border-t border-line bg-cream p-4">{form(e)}<ActionForm action={voidExpense} confirm="Remove this expense from your reports?" className="mt-4"><input type="hidden" name="id" value={e.id} /><Submit className="link text-sm text-bad">Remove expense</Submit></ActionForm></div></details></li>)}</ul> : <Empty>Nothing recorded in this period.</Empty>}</Panel>

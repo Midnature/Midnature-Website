@@ -1,4 +1,3 @@
-import "server-only";
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { date, dateTime, method, rupees } from "@/lib/format";
 import { stateTaxName } from "@/lib/states";

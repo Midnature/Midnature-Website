@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import { RecipeArt } from "@/components/recipe-art";
 import { getRecipes } from "@/lib/catalog";
 
-export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
-export const generateStaticParams = async () => (await getRecipes()).map(({ slug }) => ({ slug }));
 const find = async (p: Props["params"]) => { const { slug } = await p; return (await getRecipes()).find((r) => r.slug === slug); };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await find(params);

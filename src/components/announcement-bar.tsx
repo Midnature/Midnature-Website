@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState } from "react";
 
 type Item = { id: string; label: string | null; message: string; code: string | null; link_url: string | null; link_label: string | null };

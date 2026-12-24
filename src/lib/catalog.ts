@@ -76,8 +76,8 @@ export async function getAllReviews() {
 }
 
 /** The assistant's welcome, or null when chat is off. The rest of its settings stay on the server. */
-export async function getChatIntro(): Promise<string | null> {
+export async function getChatIntro(): Promise<{ welcome: string; nudge: boolean } | null> {
   if (!process.env.SUPABASE_SECRET_KEY) return null;
-  const { data } = await serviceClient().from("ai_settings").select("chat_enabled, welcome").maybeSingle();
-  return data?.chat_enabled ? data.welcome : null;
+  const { data } = await serviceClient().from("chat_settings").select("chat_enabled, welcome, nudge_enabled").maybeSingle();
+  return data?.chat_enabled ? { welcome: data.welcome, nudge: data.nudge_enabled } : null;
 }
