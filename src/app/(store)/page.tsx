@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ArrowRight, Camera, Check, Clock, Droplets, FileCheck2, FlaskConical, Leaf, PackageSearch, ReceiptText, ShieldCheck, Sparkles, Sprout, Star, Wallet } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
@@ -27,6 +28,12 @@ const CHECKS = [
   { icon: ShieldCheck, t: "Antibiotic residue", d: "Checks what the hives may have been treated with." },
   { icon: Leaf, t: "Origin", d: "Pollen under a microscope says which flowers made it." },
 ];
+
+export const metadata: Metadata = {
+  title: { absolute: "MIDNATURE | Honey, honey combos and ghee" },
+  description: "Honey from MIDNATURE, from light and floral to dark and rich. Honey combos, gifting, simple recipes and lab reports by batch, delivered across India.",
+  alternates: { canonical: "/" },
+};
 
 export default async function Home() {
   const [{ settings }, categories, products, plans, recipes, reports, reviews] = await Promise.all([getStore(), getCategories(), getProducts(), getPlans(), getRecipes(), getLabReports(), getAllReviews()]);

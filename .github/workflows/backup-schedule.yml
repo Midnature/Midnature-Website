@@ -1,0 +1,10 @@
+name: Backup, spare clock
+# In case the website's clock didn't start one: runs only if there is no verified daily backup under 20 hours old.
+on:
+  schedule: [{ cron: "45 21 * * *" }] # 3:15 am India time
+permissions: { contents: read }
+jobs:
+  daily:
+    uses: ./.github/workflows/backup.yml
+    with: { kind: daily, if_due: true, by: schedule }
+    secrets: inherit

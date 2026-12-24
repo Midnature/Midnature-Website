@@ -1,5 +1,5 @@
 "use client";
-import { BarChart3, Boxes, ChefHat, ClipboardList, FileText, FlaskConical, FolderTree, Headset, LayoutDashboard, LogOut, Mail, Megaphone, Menu, Package, Printer, Receipt, Repeat, ScrollText, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
+import { BarChart3, Boxes, ChefHat, DatabaseBackup, ClipboardList, FileText, FlaskConical, FolderTree, Headset, LayoutDashboard, LogOut, Mail, Megaphone, Menu, Package, Printer, Receipt, Repeat, ScrollText, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -10,7 +10,7 @@ const GROUPS = [
   { name: "Products", links: [["/admin/products", "Products", Package], ["/admin/categories", "Categories", FolderTree], ["/admin/inventory", "Inventory", Boxes]] },
   { name: "Money", links: [["/admin/invoices", "Invoices", FileText], ["/admin/expenses", "Expenses", Receipt], ["/admin/reports", "Reports", BarChart3], ["/admin/print", "Printing centre", Printer]] },
   { name: "Promote", links: [["/admin/coupons", "Coupons", TicketPercent], ["/admin/announcements", "Announcements", Megaphone], ["/admin/recipes", "Recipes", ChefHat], ["/admin/lab-reports", "Lab reports", FlaskConical]] },
-  { name: "Set up", links: [["/admin/settings", "Settings and GST", Settings], ["/admin/activity", "Activity log", ScrollText]] },
+  { name: "Set up", links: [["/admin/settings", "Settings and GST", Settings], ["/admin/backups", "Backup & Recovery", DatabaseBackup], ["/admin/activity", "Activity log", ScrollText]] },
 ] as const;
 
 export function AdminNav({ email, badges }: { email: string; badges: Record<string, number> }) {

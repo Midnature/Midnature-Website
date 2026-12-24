@@ -216,6 +216,7 @@ select pg_temp.act('00000000-0000-0000-0000-00000000000b');
 select pg_temp.ok((select count(*) = 0 from public.chat_sessions) and (select count(*) = 0 from public.support_tickets), 'customers cannot read chat records');
 select pg_temp.fails('select * from public.chat_codes', 'customer reads one-time codes', 'denied');
 select pg_temp.fails($q$select public.admin_chat_reply('50000000-0000-0000-0000-000000000001', 'hi')$q$, 'customer replies as staff', 'admin access');
+select pg_temp.fails($q$select public.admin_log('backup', 'backups', null, '{}')$q$, 'customer writes in the activity log', 'admin access');
 select pg_temp.act('00000000-0000-0000-0000-00000000000a');
 select pg_temp.fails('select * from public.chat_codes', 'even admins cannot read one-time codes', 'denied');
 select public.admin_chat_reply('50000000-0000-0000-0000-000000000001', 'Hello, this is Priya');

@@ -1,0 +1,52 @@
+name: Backup
+run-name: Backup (${{ inputs.kind }})
+# Started by the website's own clock at 1 am India time, by the admin's button, by the spare clock in
+# backup-schedule.yml, or by hand here. Set-up and recovery steps: docs/BACKUPS.md
+on:
+  workflow_dispatch:
+    inputs:
+      kind: { type: choice, options: [manual, daily], default: manual, description: Kind of backup }
+      if_due: { type: boolean, default: false, description: Skip if a verified daily backup is under 20 hours old }
+      by: { type: string, default: github, description: Leave as it is }
+  workflow_call:
+    inputs:
+      kind: { type: string, required: true }
+      if_due: { type: boolean, default: true }
+      by: { type: string, default: schedule }
+permissions: { contents: read }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Never two at once, and never during a restore.
+    concurrency: { group: midnature-backups, cancel-in-progress: false }
+    services:
+      scratch: # each backup is restored here to prove that it works, then thrown away
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: scratch }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      SCRATCH_DB_URL: postgres://postgres:scratch@localhost:5432/postgres
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      BACKUP_MAX_GB: ${{ vars.BACKUP_MAX_GB }}
+      KIND: ${{ inputs.kind }}
+      BY: ${{ inputs.by }}
+      IF_DUE: ${{ inputs.if_due && '--if-due' || '' }}
+    steps:
+      - name: Is it set up?
+        id: ready
+        run: |
+          if [ -z "$SUPABASE_DB_URL$R2_BUCKET" ] && [ "$BY" = schedule ]; then echo "::warning::Backups aren't set up yet, so nothing was backed up. See docs/BACKUPS.md"; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.ready.outputs.go == 'yes'
+        uses: actions/checkout@v5
+      - if: steps.ready.outputs.go == 'yes'
+        uses: ./.github/actions/tools
+      - if: steps.ready.outputs.go == 'yes'
+        run: node tools/backup/backup.mjs --kind "$KIND" --by "$BY" $IF_DUE

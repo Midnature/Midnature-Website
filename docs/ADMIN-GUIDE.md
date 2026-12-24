@@ -66,3 +66,7 @@ The site collects the addresses. Sending is up to you: copy them from the produc
 ## When changes appear
 
 You see your own change on the shop at once. Other visitors may see the old page for a minute or so, and a page nobody has opened lately can show its old version once more. The cart and checkout always use the live price and stock.
+
+## Backup & Recovery
+
+The page shows the last verified backup, the history, and downloads. The dashboard warns you if a day is missed. Press **Back up now** before big changes. How to recover: [BACKUPS.md](BACKUPS.md).

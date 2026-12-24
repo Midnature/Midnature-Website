@@ -1,0 +1,8 @@
+{
+  "name": "midnature-backup",
+  "private": true,
+  "type": "module",
+  "description": "Backs up and restores the MIDNATURE database and Storage files. Run by GitHub Actions.",
+  "dependencies": { "aws4fetch": "1.0.20", "pg": "8.23.1" },
+  "engines": { "node": ">=22" }
+}

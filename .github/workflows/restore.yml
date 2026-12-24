@@ -1,0 +1,49 @@
+name: Restore
+run-name: Restore (${{ inputs.target }})
+# Read docs/BACKUPS.md first. "production" replaces the live shop's records.
+on:
+  workflow_dispatch:
+    inputs:
+      backup: { type: string, required: true, description: "Backup id, such as 20261224T193005Z" }
+      target: { type: choice, options: [rehearsal, staging, production], default: rehearsal, description: Where to }
+      what: { type: choice, options: [everything, database, files], default: everything, description: What to restore }
+      confirm: { type: string, default: "", description: "For production only: RESTORE and the backup id" }
+      skip_safety: { type: boolean, default: false, description: "Emergency only: don't save the present state first" }
+      by: { type: string, default: github, description: Leave as it is }
+permissions: { contents: read }
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # In GitHub > Settings > Environments you can make "production" wait for a person's approval.
+    environment: ${{ inputs.target }}
+    concurrency: { group: midnature-backups, cancel-in-progress: false }
+    services:
+      scratch:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: scratch }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      SCRATCH_DB_URL: postgres://postgres:scratch@localhost:5432/postgres
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      STAGING_SUPABASE_DB_URL: ${{ secrets.STAGING_SUPABASE_DB_URL }}
+      STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+      STAGING_SUPABASE_SECRET_KEY: ${{ secrets.STAGING_SUPABASE_SECRET_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      BACKUP_MAX_GB: ${{ vars.BACKUP_MAX_GB }}
+      BACKUP: ${{ inputs.backup }}
+      TARGET: ${{ inputs.target }}
+      WHAT: ${{ inputs.what }}
+      CONFIRM: ${{ inputs.confirm }}
+      BY: ${{ inputs.by }}
+      SKIP: ${{ inputs.skip_safety && '--skip-safety' || '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/tools
+      - run: node tools/backup/restore.mjs --backup "$BACKUP" --target "$TARGET" --what "$WHAT" --confirm "$CONFIRM" --by "$BY" $SKIP

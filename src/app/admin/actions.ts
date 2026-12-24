@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
+import { contrast } from "@/lib/contrast";
 import { sendEmail } from "@/lib/email";
 import { toPaise } from "@/lib/format";
 import { RazorpayError, createRefund, listRefunds, type RazorpayRefund } from "@/lib/razorpay";
@@ -210,7 +211,9 @@ export const saveAnnouncement = async (_: FormState, f: FormData) =>
     return text(f, "id") ? db.from("announcements").update(row).eq("id", text(f, "id")) : db.from("announcements").insert(row);
   });
 export const deleteAnnouncement = async (_: FormState, f: FormData) => run("Announcement deleted", (db) => db.from("announcements").delete().eq("id", text(f, "id")));
-export const saveBar = async (_: FormState, f: FormData) => run("Saved", (db) => db.from("store_settings").update({ announcement_enabled: on(f, "enabled"), announcement_background: text(f, "background"), announcement_color: text(f, "color"), marquee: lines(f, "marquee").slice(0, 12) }).eq("id", true));
+export const saveBar = async (_: FormState, f: FormData) => run("Saved", (db) => {
+  if (contrast(text(f, "background"), text(f, "color")) < 4.5) throw new Bad("The text would be hard to read on that background. Choose a darker background or lighter text");
+  return db.from("store_settings").update({ announcement_enabled: on(f, "enabled"), announcement_background: text(f, "background"), announcement_color: text(f, "color"), marquee: lines(f, "marquee").slice(0, 12) }).eq("id", true); });
 
 // ------------------------------------------------------------ expenses
 export const saveExpense = async (_: FormState, f: FormData) =>

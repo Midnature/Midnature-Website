@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { BackupAlert } from "@/components/admin/backup-alert";
 import Link from "@/components/link";
 import { MonthsChart } from "@/components/admin/months-chart";
 import { Period } from "@/components/admin/period";
@@ -30,6 +32,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Dashboard"><Period {...r} /></PageHead>
+      <Suspense><BackupAlert /></Suspense>
       {s.units_without_cost > 0 && <p role="alert" className="mb-6 rounded-lg bg-warn-wash p-4 text-sm text-warn">{s.units_without_cost} units sold in this period have no purchase cost, so profit looks higher than it is. <Link className="link" href="/admin/inventory">Add costs when you receive stock</Link>.</p>}
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(([k, v, h], i) => <div key={k} className={`rounded-lg border p-4 ${i === 0 ? "forest border-gold text-white" : "border-line bg-white"}`}><dt className={`text-sm ${i === 0 ? "text-gold-light" : "text-muted"}`}>{k}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{v}</dd>{h && <dd className={`mt-1 text-xs ${i === 0 ? "text-white/80" : "text-muted"}`}>{h}</dd>}</div>)}</dl>
       <div className="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">

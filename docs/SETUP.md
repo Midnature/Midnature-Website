@@ -127,10 +127,15 @@ Then try the chat: "I want honey for my tea", "मुझे 500 रुपये 
 - **Chat support > Assistant and FAQs:** your business facts, opening hours, and answers to common questions.
 - **Announcements, Coupons, Lab reports, Harvest Club:** as you need them.
 
+## 8. Turn on backups
+
+Follow [BACKUPS.md](BACKUPS.md). Supabase's free plan keeps no backups of its own, so do this before the first real order.
+
 ## Before you open
 
 - [ ] Every claim on the site is true and you can show it: "raw", "unheated", "lab tested", "no added sugar", the places of origin, "A2", and the flower seed in each jar. Food claims in India are regulated by FSSAI.
 - [ ] The label shown on the product pictures matches your real jars.
 - [ ] A lawyer has read the privacy, terms and shipping pages. They're sensible drafts, not legal advice.
 - [ ] Your accountant has confirmed GST rates, HSN codes and an example invoice.
+- [ ] Backup & Recovery shows a **Verified** backup, and a practice restore has passed.
 - [ ] One real order, payment and refund has gone all the way through.

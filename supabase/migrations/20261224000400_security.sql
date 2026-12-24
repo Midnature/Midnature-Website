@@ -39,6 +39,7 @@ grant execute on function
   public.generate_monthly_report(date),
   public.set_club_membership(uuid, text),
   public.admin_chat_reply(uuid, text),
+  public.admin_log(text, text, text, jsonb),
   public.admin_chat_stats(integer)
 to authenticated;
 -- place_order, quote_cart, confirm_razorpay_payment, attach_razorpay_order, fail_refund,

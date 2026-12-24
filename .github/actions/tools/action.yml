@@ -1,0 +1,13 @@
+name: Backup tools
+description: Node.js and the Postgres 17 programs, the same version as Supabase
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with: { node-version: 22 }
+    - shell: bash
+      run: |
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+        sudo apt-get install -y -qq postgresql-client-17 zip > /dev/null
+        echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+        npm ci --prefix tools/backup --silent

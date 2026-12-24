@@ -1,6 +1,7 @@
 "use client";
 import Link from "@/components/link";
 import { useEffect, useState } from "react";
+import { contrast } from "@/lib/contrast";
 
 type Item = { id: string; label: string | null; message: string; code: string | null; link_url: string | null; link_label: string | null };
 
@@ -22,7 +23,7 @@ export function Marquee({ lines }: { lines: string[] }) {
 function Code({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button className="mx-1 rounded bg-white/20 px-2 leading-6 font-bold tracking-wide hover:bg-white/30" title="Copy code" onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} }}>
+    <button className="mx-1 rounded border border-current px-2 leading-6 font-bold tracking-wide hover:underline" title="Copy code" onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} }}>
       {copied ? "Copied" : code}<span className="sr-only"> (copy code)</span>
     </button>
   );
@@ -38,11 +39,13 @@ export function AnnouncementBar({ items, background, color }: { items: Item[]; b
     return () => clearInterval(t);
   }, [items.length, paused]);
   const a = items[i % items.length];
+  // Gold only where it can be read on the colour the shop chose.
+  const gold = contrast(background, "#e6c981") >= 4.5;
   if (!a) return null;
   return (
     <div role="region" aria-label="Offers" style={{ background, color }} className="px-4 py-2 text-center text-[0.92rem] leading-8"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      {a.label && <strong className="mr-2.5 font-bold tracking-wide text-gold-light uppercase">{a.label}</strong>}
+      {a.label && <strong className="mr-2.5 font-bold tracking-wide uppercase" style={gold ? { color: "#e6c981" } : undefined}>{a.label}</strong>}
       <span className="font-medium">{a.message}</span>{a.code && <Code code={a.code} />}
       {a.link_url && <Link href={a.link_url} className="ml-3 inline-block rounded-full bg-gold px-4 text-sm leading-7 font-semibold text-brand-dark transition-colors hover:bg-gold-light">{a.link_label || "Shop now"}</Link>}
     </div>

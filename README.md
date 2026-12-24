@@ -5,6 +5,7 @@ The MIDNATURE shop and business admin: storefront, accounts, cart, checkout, ord
 Built with Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, Lucide, Supabase, and Razorpay. Runs on Cloudflare Workers through OpenNext.
 
 - **Going live?** Follow [docs/SETUP.md](docs/SETUP.md).
+- **Backups and recovery?** See [docs/BACKUPS.md](docs/BACKUPS.md).
 - **Running the shop?** Read [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md).
 
 ## Run it on your computer
@@ -29,6 +30,7 @@ Other commands: `npm run preview` (runs it as Cloudflare does; do this before a 
 | `src/components` | Shared pieces; `components/admin` is admin only |
 | `worker/index.ts` | The front door on Cloudflare: page cache, sign-in renewal, nightly job |
 | `src/lib/support` | The assistant: understanding words (`language.ts`), its rules (`brain.ts`), order codes, opening hours |
+| `tools/backup`, `.github/workflows` | Daily backups to R2, checks and restore |
 | `src/lib/pdf`, `src/lib/reports` | Invoices, labels and reports, drawn in the browser |
 | `src/app/globals.css` | Every colour, font and shared style |
 | `supabase/migrations` | Database tables, rules and permissions |

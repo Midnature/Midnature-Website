@@ -240,3 +240,13 @@ begin
   on conflict (month) do update set data = excluded.data, generated_at = now();
   return m;
 end $$;
+
+-- For things an admin does outside the database, such as starting a backup or downloading one.
+create function public.admin_log(p_action text, p_entity text, p_id text, p_changes jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_admin();
+  if p_action not in ('backup', 'restore', 'download') or p_entity <> 'backups' then raise exception 'Unknown activity'; end if;
+  insert into public.audit_log (actor_id, actor_email, action, entity, entity_id, changes)
+  values (auth.uid(), (select email from public.profiles where id = auth.uid()), p_action, p_entity, left(p_id, 200), p_changes);
+end $$;
