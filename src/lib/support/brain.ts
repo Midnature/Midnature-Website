@@ -3,6 +3,7 @@ import { getCategories, getPlans, getProducts, getStore, type Product, type Vari
 import { quote } from "@/lib/checkout";
 import { rupees } from "@/lib/format";
 import { serviceClient } from "@/lib/supabase/service";
+import { orderingOpen } from "@/lib/ordering";
 import { razorpayReady } from "@/lib/razorpay";
 import { hear, normal, unknown, similar, slips, type Heard, type Lang } from "./language";
 import { startLookup, visibleOrders } from "./orders";
@@ -183,10 +184,10 @@ async function policies(c: Ctx): Promise<string[]> {
     link(c, "shipping");
   }
   if (has("cod") || has("pay")) {
-    const s = await store(), online = razorpayReady(), stuck = has("problem");
-    const ways = [online && "UPI, cards, net banking", s.cod_enabled && t({ en: "cash on delivery", hi: "कैश ऑन डिलीवरी", hl: "cash on delivery" })].filter(Boolean).join(", ");
+    const s = await store(), open = await orderingOpen(), online = open && razorpayReady(), cod = open && s.cod_enabled, stuck = has("problem");
+    const ways = [online && "UPI, cards, net banking", cod && t({ en: "cash on delivery if you're an active Harvest Club member", hi: "कैश ऑन डिलीवरी (Harvest Club के सक्रिय सदस्यों के लिए)", hl: "cash on delivery (active Harvest Club members ke liye)" })].filter(Boolean).join(", ");
     if (stuck) { out.push(t({ en: "Sorry about that. If money left your account but you don't see an order, don't pay again: send it to our team and we'll check. Otherwise, going back to checkout and trying once more is safe.", hi: "माफ़ कीजिए। अगर पैसे कट गए पर ऑर्डर नहीं दिख रहा, तो दोबारा भुगतान न करें, हमारी टीम को बताएँ। वरना चेकआउट पर फिर कोशिश कर सकते हैं।", hl: "Sorry. Agar paise kat gaye par order nahi dikh raha, to dobara pay mat kijiye, hamari team ko bataiye. Warna checkout par phir se try kar sakte hain." })); c.cards.push(c.human ? { type: "handoff", reason: "Payment problem" } : { type: "links", items: [{ href: "/contact", label: "Contact form" }] }); }
-    else out.push(ways ? t({ en: `You can pay by ${ways}.${has("cod") && !s.cod_enabled ? " Cash on delivery isn't available right now." : ""}`, hi: `आप ऐसे भुगतान कर सकते हैं: ${ways}।${has("cod") && !s.cod_enabled ? " कैश ऑन डिलीवरी अभी उपलब्ध नहीं है।" : ""}`, hl: `Aap aise pay kar sakte hain: ${ways}.${has("cod") && !s.cod_enabled ? " Cash on delivery abhi available nahi hai." : ""}` }) : t({ en: "Online ordering isn't open yet.", hi: "ऑनलाइन ऑर्डर अभी शुरू नहीं हुए हैं।", hl: "Online ordering abhi shuru nahi hui hai." }));
+    else out.push(ways ? t({ en: `You can pay by ${ways}.${has("cod") && !cod ? " Cash on delivery isn't available right now." : ""}`, hi: `आप ऐसे भुगतान कर सकते हैं: ${ways}।${has("cod") && !cod ? " कैश ऑन डिलीवरी अभी उपलब्ध नहीं है।" : ""}`, hl: `Aap aise pay kar sakte hain: ${ways}.${has("cod") && !cod ? " Cash on delivery abhi available nahi hai." : ""}` }) : t({ en: "Online ordering isn't open yet.", hi: "ऑनलाइन ऑर्डर अभी शुरू नहीं हुए हैं।", hl: "Online ordering abhi shuru nahi hui hai." }));
   }
   if (has("refund") || has("returns")) {
     const s = await store();

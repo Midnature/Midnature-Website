@@ -19,6 +19,23 @@ export const addressSchema = z
   })
   .transform((a) => ({ ...a, state: stateName(a.state_code)! }));
 
+/** Everything a checkout sends. Prices are never among it. */
+export const checkoutSchema = z.object({
+  items: itemsSchema.min(1, "Your cart is empty"),
+  coupon: z.string().max(40).nullish(),
+  email: z.email("Enter a valid email address").max(200),
+  address: addressSchema,
+  instructions: z.string().max(300, "Keep delivery instructions under 300 characters").nullish().transform((v) => v?.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim() || null),
+  gstin: z.string().trim().toUpperCase().regex(/^(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/, "That GSTIN isn't in the right format").nullish(),
+  business: z.string().trim().max(160).nullish(),
+});
+/** Every problem at once, by field, so each can be shown beside its box. */
+export function fieldErrors(e: z.ZodError) {
+  const fields: Record<string, string> = {};
+  for (const i of e.issues) fields[String(i.path.at(-1) ?? "form")] ??= i.message;
+  return { error: Object.keys(fields).length > 1 ? "A few details need another look." : firstIssue(e), fields };
+}
+
 export const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again";
 
 export async function quote(items: z.infer<typeof itemsSchema>, coupon: string | null, who: { user?: string; email?: string; phone?: string; state?: string } = {}) {

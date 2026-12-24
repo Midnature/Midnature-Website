@@ -10,6 +10,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<{
   const next = safeNext((await searchParams).next);
   return (
     <AuthCard title="Create an account">
+      {next.startsWith("/checkout") && <p className="mb-4 rounded-md bg-wash p-3 text-sm">Your cart is kept while you do this. An account is optional: you can <Link href="/checkout" className="link">carry on as a guest</Link>.</p>}
       <ActionForm action={signup}>
         <input type="hidden" name="next" value={next} />
         <Field label="Full name"><input className="field" name="full_name" required autoComplete="name" /></Field>

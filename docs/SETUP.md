@@ -146,3 +146,16 @@ Follow [BACKUPS.md](BACKUPS.md). Supabase's free plan keeps no backups of its ow
 - [ ] Your accountant has confirmed GST rates, HSN codes and an example invoice.
 - [ ] Backup & Recovery shows a **Verified** backup, and a practice restore has passed.
 - [ ] One real order, payment and refund has gone all the way through.
+
+## Opening the shop for orders
+
+Ordering is locked in two places, and both start shut. While either is shut, customers can go through checkout as far as
+the review screen, and every attempt to place an order is refused, including one sent straight to the server.
+
+1. **Cloudflare**: the Worker needs `ORDERING_ENABLED` set to `true` (a plain variable, under Production only). Leave it out
+   of Previews, so test addresses stay locked after the shop opens.
+2. **Database**: in Supabase, SQL Editor, run `update private.ordering set is_open = true, changed_at = now();`.
+   No key, no sign-in and no admin page can do this. To shut the shop at once, run the same with `false`.
+
+Do this only at launch, after payments, email, stock and backups are ready. Razorpay also needs its own keys. Cash on
+delivery needs its switch in Admin > Settings, and is offered only to active Harvest Club members with a confirmed email.

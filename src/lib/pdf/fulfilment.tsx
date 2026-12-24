@@ -39,6 +39,7 @@ export function labelsPdf(orders: PackOrder[], sender: Sender) {
             {lines(a).map((t) => <Text key={t} style={{ fontSize: 11, lineHeight: 1.35 }}>{t}</Text>)}
             <Text style={[s.bold, { fontSize: 20, lineHeight: 1.35, marginTop: 2 }]}>{a.pincode}</Text>
             <Text style={{ fontSize: 11, lineHeight: 1.35 }}>Phone {a.phone}</Text>
+            {a.instructions && <Text style={{ marginTop: 4 }}>Note: {a.instructions}</Text>}
             {cod && <Text style={[s.bold, { fontSize: 13, lineHeight: 1.35, marginTop: 8, padding: 5, borderWidth: 1.5 }]}>Collect {rupees(o.total_paise)}</Text>}
             <View style={{ marginTop: "auto", alignItems: "center" }}>
               {/* eslint-disable-next-line jsx-a11y/alt-text -- PDF image, not HTML */}
@@ -70,6 +71,7 @@ export function packingPdf(orders: PackOrder[], sender: Sender) {
           <Text style={s.bold}>{o.shipping_address.full_name}</Text>
           {lines(o.shipping_address).map((t) => <Text key={t}>{t}</Text>)}
           <Text>{o.shipping_address.pincode}   {o.shipping_address.phone}</Text>
+          {o.shipping_address.instructions && <Text>Note: {o.shipping_address.instructions}</Text>}
           <View style={[s.row, s.bold, { marginTop: 18, paddingBottom: 5, borderBottomWidth: 1, borderColor: INK }]}>
             <Text style={{ width: "8%" }}>Packed</Text><Text style={{ width: "52%", paddingLeft: 12 }}>Item</Text><Text style={{ width: "28%" }}>SKU</Text><Text style={[{ width: "12%" }, s.right]}>Quantity</Text>
           </View>

@@ -22,15 +22,18 @@ export function Totals({ q }: { q: Quote }) {
   );
 }
 
-export function CouponBox({ q }: { q: Quote | null }) {
+/** `inside`: sits in another form, so it can't be a form itself. */
+export function CouponBox({ q, inside }: { q: Quote | null; inside?: boolean }) {
   const [code, setCode] = useState("");
-  if (q?.coupon_code) return <p className="text-sm">Code {q.coupon_code} applied. <button className="link" onClick={() => cartActions.setCoupon(null)}>Remove</button></p>;
+  const apply = () => { if (code.trim()) cartActions.setCoupon(code.trim().toUpperCase()); };
+  const Box = inside ? "div" : "form";
+  if (q?.coupon_code) return <p className="text-sm">Code {q.coupon_code} applied. <button type="button" className="link" onClick={() => cartActions.setCoupon(null)}>Remove</button></p>;
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) cartActions.setCoupon(code.trim().toUpperCase()); }}>
+    <Box {...(inside ? {} : { onSubmit: (e: React.FormEvent) => { e.preventDefault(); apply(); } })}>
       <label htmlFor="coupon" className="mb-1 block text-sm font-medium">Coupon code</label>
-      <div className="flex gap-2"><input id="coupon" className="field rounded-full! px-4! uppercase" value={code} maxLength={24} autoComplete="off" onChange={(e) => setCode(e.target.value)} /><button className="pill-line min-h-10! px-5! py-1.5!">Apply</button></div>
+      <div className="flex gap-2"><input id="coupon" className="field rounded-full! px-4! uppercase" value={code} maxLength={24} autoComplete="off" onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (inside && e.key === "Enter") { e.preventDefault(); apply(); } }} /><button type={inside ? "button" : "submit"} onClick={inside ? apply : undefined} className="pill-line min-h-10! px-5! py-1.5!">Apply</button></div>
       {q?.coupon_error && <p role="alert" className="mt-1 text-sm text-bad">{q.coupon_error}</p>}
-    </form>
+    </Box>
   );
 }
 

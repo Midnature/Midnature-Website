@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { addressSchema, firstIssue } from "@/lib/checkout";
+import { billPass, rememberOrder } from "@/lib/order-access";
+import { orderingOpen } from "@/lib/ordering";
+import { PREVIEW_MESSAGE } from "@/lib/preview-message";
 import { dbMessage, withinLimit, type FormState } from "@/lib/server-utils";
 import { userClient } from "@/lib/supabase/server";
 import { serviceClient } from "@/lib/supabase/service";
@@ -19,15 +22,42 @@ export async function sendEnquiry(_: FormState, f: FormData): Promise<FormState>
   return error ? { error: dbMessage(error) } : { ok: "Thanks, we've got your message." };
 }
 
-export type TrackResult = FormState & { order?: { order_number: string; status: string; courier: string | null; tracking_number: string | null; tracking_url: string | null; estimated_delivery_on: string | null; events: { id: number; status: string; note: string | null; created_at: string }[] } };
+export type TrackResult = FormState & { order?: { id: string; order_number: string; status: string; courier: string | null; tracking_number: string | null; tracking_url: string | null; estimated_delivery_on: string | null; items: string[]; events: { id: number; status: string; note: string | null; created_at: string }[]; bill: string | null } };
+const tenDigits = (v: unknown) => String(v ?? "").replace(/\D/g, "").replace(/^(?:0|91)(?=\d{10}$)/, "");
+
+/** Order or invoice number together with the phone on the order. The same answer whether the number is wrong, the phone is
+    wrong or both, and tries are counted per visitor and per number, so neither can be guessed. */
 export async function trackOrder(_: TrackResult | null, f: FormData): Promise<TrackResult> {
+  const number = String(f.get("number") ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  const phone = tenDigits(f.get("phone"));
+  if (!/^[A-Z0-9/-]{5,24}$/.test(number)) return { error: "Enter the order or invoice number, such as MN261224-ABC234." };
+  if (!/^\d{10}$/.test(phone)) return { error: "Enter the 10-digit phone number used for the order." };
+  const db = serviceClient();
   if (!(await withinLimit("track", 15, 600))) return { error: "Too many tries. Wait a few minutes and try again." };
-  const number = String(f.get("number") ?? "").trim().toUpperCase();
-  const email = String(f.get("email") ?? "").trim().toLowerCase();
-  const { data } = await serviceClient().from("orders").select("order_number, status, courier, tracking_number, tracking_url, estimated_delivery_on, order_events(id, status, note, created_at)").eq("order_number", number).eq("email", email).maybeSingle();
-  if (!data) return { error: "No order matches that number and email. Check both and try again." };
-  const { order_events, ...order } = data;
-  return { order: { ...order, events: order_events.sort((a, b) => a.id - b.id) } };
+  const { data: calm } = await db.rpc("hit_rate_limit", { p_key: `track-number:${number}`, p_max: 20, p_window_seconds: 3600 });
+  if (calm !== true) return { error: "Too many tries for this number. Wait an hour, or ask us for help." };
+  const none = { error: "No order matches that number and phone. Check both and try again." };
+  let id: string | null = null;
+  if (number.includes("/")) {
+    const { data: doc } = await db.from("documents").select("order_id").eq("number", number).eq("kind", "invoice").maybeSingle();
+    if (!doc) return none;
+    id = doc.order_id;
+  }
+  const { data } = await db.from("orders").select("id, order_number, status, courier, tracking_number, tracking_url, estimated_delivery_on, order_items(product_name, variant_label, quantity), order_events(id, status, note, created_at), documents(kind, status)").eq(id ? "id" : "order_number", id ?? number).eq("phone", phone).maybeSingle();
+  if (!data) return none;
+  const { order_events, order_items, documents, ...order } = data;
+  return { order: { ...order, items: order_items.map((i) => `${i.quantity} × ${i.product_name}, ${i.variant_label}`), events: order_events.sort((a, b) => a.id - b.id), bill: documents.some((d) => d.kind === "invoice") ? billPass(order.id, 1) : null } };
+}
+
+/** On the order page: the phone number opens the bill in this browser. */
+export async function unlockBill(_: FormState, f: FormData): Promise<FormState> {
+  const id = z.uuid().safeParse(f.get("id"));
+  if (!id.success || !(await withinLimit("track", 15, 600))) return { error: "Too many tries. Wait a few minutes and try again." };
+  const { data } = await serviceClient().from("orders").select("id").eq("id", id.data).eq("phone", tenDigits(f.get("phone"))).maybeSingle();
+  if (!data) return { error: "That isn't the phone number on this order." };
+  await rememberOrder(data.id);
+  revalidatePath(`/order/${data.id}`);
+  return { ok: "Your bill is ready." };
 }
 
 async function me() {
@@ -95,6 +125,7 @@ export async function notifyMe(_: FormState, f: FormData): Promise<FormState> {
 
 export async function joinClub(_: FormState, f: FormData): Promise<FormState> {
   const { user } = await me();
+  if (!(await orderingOpen())) return { error: PREVIEW_MESSAGE };
   const plan = z.uuid().safeParse(f.get("plan"));
   const a = addressSchema.safeParse(Object.fromEntries(f));
   if (!plan.success) return { error: "Choose a plan" };

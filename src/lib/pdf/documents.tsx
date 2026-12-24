@@ -52,9 +52,11 @@ function A4({ doc }: { doc: Doc }) {
   ];
   return (
     <Page size="A4" style={s.page}>
+      <View fixed style={{ position: "absolute", top: 0, left: 0, right: 0, height: 9, backgroundColor: "#10342a", borderBottomWidth: 2.5, borderColor: "#c49a45" }} />
       <View style={s.between}>
         <View style={{ width: "55%" }}>
           <Brand />
+          <Text style={[s.muted, { marginBottom: 4 }]}>Farm fresh, lab pure</Text>
           {d.seller.name !== "MIDNATURE" && <Text style={s.bold}>{d.seller.name}</Text>}
           {party(d.seller).map((t) => <Text key={t} style={s.muted}>{t}</Text>)}
           <Text style={s.muted}>{[d.seller.email, d.seller.phone].filter(Boolean).join("   ")}</Text>
@@ -74,7 +76,7 @@ function A4({ doc }: { doc: Doc }) {
           <Text style={{ color: "#a3271b", fontWeight: 600 }}>CANCELLED{doc.cancel_reason ? `: ${doc.cancel_reason}` : ""}</Text>
         </View>
       )}
-      <View style={[s.rule, { marginVertical: 14 }]} />
+      <View style={{ marginVertical: 14, borderBottomWidth: 1.25, borderColor: "#c49a45" }} />
       <Text style={s.muted}>{credit ? "Credited to" : "Billed and delivered to"}</Text>
       {d.buyer.business && <Text style={s.bold}>{d.buyer.business}</Text>}
       <Text style={s.bold}>{d.buyer.full_name}</Text>
@@ -132,7 +134,7 @@ function A4({ doc }: { doc: Doc }) {
                     ...(gst ? [[d.gst_included ? "GST included" : "GST", money(d.tax)]] : []),
                   ]
               ).map(([k, v]) => <View key={k} style={[s.between, { paddingVertical: 1.5 }]}><Text style={s.muted}>{k}</Text><Text>{v}</Text></View>)}
-              <View style={[s.between, { marginTop: 4, paddingTop: 5, borderTopWidth: 1, borderColor: INK }]}>
+              <View style={[s.between, { marginTop: 6, paddingVertical: 6, paddingHorizontal: 7, backgroundColor: "#f3e8cf" }]}>
                 <Text style={[s.bold, { fontSize: 11, lineHeight: 1.35 }]}>{credit ? "Total credited" : "Total"}</Text>
                 <Text style={[s.bold, { fontSize: 11, lineHeight: 1.35 }]}>{money(d.total)}</Text>
               </View>

@@ -1,4 +1,4 @@
-export type Address = { full_name: string; phone: string; line1: string; line2?: string | null; city: string; state_code: string; state: string; pincode: string };
+export type Address = { full_name: string; phone: string; line1: string; line2?: string | null; city: string; state_code: string; state: string; pincode: string; instructions?: string | null };
 
 export type QuoteLine = {
   variant_id: string; product_id: string; name: string; slug: string; label: string; image_url: string | null;

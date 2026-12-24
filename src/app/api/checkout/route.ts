@@ -1,41 +1,40 @@
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { addressSchema, firstIssue, itemsSchema } from "@/lib/checkout";
+import { checkoutSchema, firstIssue } from "@/lib/checkout";
+import { rememberOrder } from "@/lib/order-access";
+import { sendOrderEmail } from "@/lib/order-email";
+import { orderingAllowedHere, orderingClosed, orderingOpen } from "@/lib/ordering";
 import { createRazorpayOrder, razorpayReady } from "@/lib/razorpay";
 import { withinLimit } from "@/lib/server-utils";
 import { serviceClient } from "@/lib/supabase/service";
 
-const body = z.object({
-  items: itemsSchema.min(1, "Your cart is empty"),
-  coupon: z.string().max(40).nullish(),
-  email: z.email("Enter a valid email address").max(200),
-  address: addressSchema,
-  method: z.enum(["razorpay", "cod"]),
-  expected_total: z.number().int(),
-  gstin: z.string().trim().toUpperCase().regex(/^(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/, "That GSTIN isn't in the right format").nullish(),
-  business: z.string().trim().max(160).nullish(),
-});
+const body = checkoutSchema.extend({ method: z.enum(["razorpay", "cod"]), expected_total: z.number().int() });
 
 export async function POST(request: Request) {
+  if (!orderingAllowedHere()) return orderingClosed(); // before the request is even read
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: firstIssue(parsed.error) }, { status: 400 });
   const d = parsed.data;
   if (d.method === "razorpay" && !razorpayReady()) return Response.json({ error: "Online payment isn't available yet" }, { status: 503 });
   try {
     if (!(await withinLimit("checkout", 12, 600))) return Response.json({ error: "Too many attempts. Wait a few minutes and try again." }, { status: 429 });
+    if (!(await orderingOpen())) return orderingClosed();
     const user = await getUser();
     const db = serviceClient();
     const { data: order, error } = await db.rpc("place_order", {
-      p_items: d.items, p_coupon: d.coupon || null, p_user: user?.id ?? null, p_email: d.email, p_phone: d.address.phone, p_address: d.address,
+      p_items: d.items, p_coupon: d.coupon || null, p_user: user?.id ?? null, p_email: user?.email ?? d.email, p_phone: d.address.phone, p_address: { ...d.address, instructions: d.instructions },
       p_method: d.method, p_expected_total: d.expected_total, p_gstin: d.gstin || null, p_business: d.business || null,
     });
     if (error) {
+      if (error.hint === "ordering_closed") return orderingClosed();
       if (error.code === "P0001") return Response.json({ error: error.message }, { status: 409 });
       throw new Error(error.message);
     }
     revalidatePath("/", "layout"); // stock on shop pages
-    if (d.method === "cod") return Response.json({ id: order.id });
+    await rememberOrder(order.id); // lets this browser open the bill without an account
+    if (d.method === "cod") { after(() => sendOrderEmail(order.id)); return Response.json({ id: order.id }); }
 
     try {
       const rz = await createRazorpayOrder(order.total, order.order_number);

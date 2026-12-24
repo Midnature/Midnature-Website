@@ -24,7 +24,7 @@ export function OrderSummary({ items, order: o }: { items: Item[]; order: Totals
 }
 
 export const Timeline = ({ events }: { events: { id: number; status: string; note: string | null; created_at: string }[] }) => (
-  <ol className="space-y-3 text-sm">{events.map((e) => <li key={e.id} className="flex gap-3"><Badge value={e.status} /><div><p className="text-muted">{dateTime(e.created_at)}</p>{e.note && <p>{e.note}</p>}</div></li>)}</ol>
+  <ol className="space-y-3 text-sm">{events.map((e) => <li key={e.id} className="flex items-start gap-3"><Badge value={e.status} /><div><p className="text-muted">{dateTime(e.created_at)}</p>{e.note && <p>{e.note}</p>}</div></li>)}</ol>
 );
 
 export const Tracking = ({ order: o }: { order: { courier: string | null; tracking_number: string | null; tracking_url: string | null; estimated_delivery_on?: string | null; status?: string } }) => (

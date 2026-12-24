@@ -15,5 +15,7 @@ export async function GET(request: Request) {
     : hash && (type === "signup" || type === "recovery" || type === "email" || type === "email_change")
       ? await supabase.auth.verifyOtp({ token_hash: hash, type })
       : { error: true };
-  return NextResponse.redirect(siteUrl() + (error ? "/login?problem=link" : safeNext(q.get("next"))));
+  const next = safeNext(q.get("next"));
+  if (!error) await supabase.rpc("claim_guest_orders").then(({ error: e }) => e && console.error("Guest orders not joined", e.message));
+  return NextResponse.redirect(siteUrl() + (error ? `/login?problem=link&next=${encodeURIComponent(next)}` : next));
 }

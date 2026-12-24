@@ -19,6 +19,7 @@ export async function login(_: FormState, f: FormData): Promise<FormState> {
     if (error.status === 429) return { error: "Too many tries. Wait a few minutes and try again." };
     return { error: "That email and password don't match." };
   }
+  await supabase.rpc("claim_guest_orders").then(({ error: e }) => e && console.error("Guest orders not joined", e.message));
   redirect(safeNext(f.get("next")));
 }
 
@@ -39,7 +40,7 @@ export async function signup(_: FormState, f: FormData): Promise<FormState> {
   }
   if (data?.session) redirect(next);
   // Same answer whether or not the address already has an account.
-  return { ok: "Check your email for a link to finish signing up. If you already have an account, sign in instead." };
+  return { ok: `Check your email for a link to finish signing up.${next.startsWith("/checkout") ? " Open it in this browser and you'll come back to your checkout, with your cart and details kept." : ""} If you already have an account, sign in instead.` };
 }
 
 export async function forgot(_: FormState, f: FormData): Promise<FormState> {

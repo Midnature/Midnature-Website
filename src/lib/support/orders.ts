@@ -46,7 +46,7 @@ export async function startLookup(s: Session, orderNumber: string, phone: string
   const mine = s.user_id ? (await visibleOrders(s)).find((o) => o.number === number) : undefined;
   if (mine) return { text: "Here's the latest on your order.", cards: [{ type: "order", order: mine }] };
   if (!emailReady()) {
-    return { text: "To keep orders private I need to send a code to the email on the order, and I can't send emails right now. You can still track it with your order number and email, or sign in to see it.", cards: [{ type: "links", items: [{ href: "/track", label: "Track with email" }, { href: "/login?next=/account", label: "Sign in" }] }] };
+    return { text: "To keep orders private I need to send a code to the email on the order, and I can't send emails right now. You can still track it with your order number and phone number, or sign in to see it.", cards: [{ type: "links", items: [{ href: "/track", label: "Track with email" }, { href: "/login?next=/account", label: "Sign in" }] }] };
   }
   if (cleanPhone(phone).length !== 10) return { text: "Please share the order number and the 10-digit phone number used for the order.", cards: [{ type: "track" }] };
   if (!(await withinLimit("chat-code", 6, 3600))) return { text: "That's a lot of tries. For everyone's safety, please wait an hour before trying again, or ask for a person.", cards: [{ type: "handoff", reason: "Couldn't verify an order" }] };

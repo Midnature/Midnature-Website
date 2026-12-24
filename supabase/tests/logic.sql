@@ -35,6 +35,23 @@ select pg_temp.fails($q$insert into public.product_variants (product_id, label, 
 select pg_temp.fails($q$insert into public.product_variants (product_id, label, sku, mrp_paise, selling_price_paise, discount_kind, discount_value) values ('20000000-0000-0000-0000-000000000001', 'x', 'X1', 300, 200, 'fixed', 250)$q$, 'discount below zero', 'discount_within');
 update public.store_settings set shipping_fee_paise = 5000, free_shipping_over_paise = 200000, cod_enabled = true;
 
+-- ---- the ordering lock is on by default and nothing gets round it
+select pg_temp.ok(not private.ordering_open(), 'ordering starts locked');
+select pg_temp.server();
+select pg_temp.fails($q$select public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, null, 'a@b.in', '9876543210', '{}', 'cod', null, null, null, true)$q$, 'locked: the order function', 'preview mode');
+select pg_temp.fails($q$insert into public.orders (order_number, email, phone, payment_method, shipping_address, subtotal_paise, total_paise) values ('X', 'a@b.in', '9', 'cod', '{}', 100, 100)$q$, 'locked: a row written by hand', 'preview mode');
+set local role service_role;
+select pg_temp.fails($q$insert into public.orders (order_number, email, phone, payment_method, shipping_address, subtotal_paise, total_paise) values ('X', 'a@b.in', '9', 'cod', '{}', 100, 100)$q$, 'locked: a row written with the secret key', 'preview mode');
+select pg_temp.fails('update private.ordering set is_open = true', 'the secret key opens the lock', 'denied');
+select pg_temp.fails('select private.ordering_open()', 'the secret key reads the private schema', 'denied');
+select pg_temp.ok(not public.ordering_open(), 'the server can ask');
+reset role;
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select pg_temp.fails('update private.ordering set is_open = true', 'an admin opens the lock', 'denied');
+select pg_temp.fails('select public.ordering_open()', 'a browser asks', 'denied');
+select pg_temp.server();
+update private.ordering set is_open = true; -- for the rest of this rolled-back test
+
 -- ---- security: visitors and customers
 select pg_temp.act(null);
 select pg_temp.ok((select count(*) = 0 from public.products where slug = 't-d'), 'visitor cannot see drafts');
@@ -78,6 +95,25 @@ select pg_temp.server();
 create temp table t (k text primary key, j jsonb);
 grant all on t to authenticated;
 create function pg_temp.addr(s text, n text) returns jsonb language sql as $$ select jsonb_build_object('full_name', 'Asha Rao', 'phone', '9876543210', 'line1', '1 MG Road', 'city', 'X', 'state_code', s, 'state', n, 'pincode', '560001') $$;
+-- ---- cash on delivery is for members only
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, null, null, null, '29') ->> 'cod_enabled')::boolean, 'COD not offered to a guest');
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'COD not offered to a customer without a plan');
+select pg_temp.fails($q$select public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, null, 'a@b.in', '9876543210', pg_temp.addr('29','K'), 'cod', 54500, null, null)$q$, 'a guest asks for COD anyway', 'cash on delivery');
+select pg_temp.fails($q$select public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', 'asha@test.in', '9876543210', pg_temp.addr('29','K'), 'cod', 54500, null, null)$q$, 'a non-member asks for COD anyway', 'cash on delivery');
+insert into public.club_plans (id, variant_id, name, interval_days, is_active) values ('40000000-0000-0000-0000-0000000000aa', '30000000-0000-0000-0000-000000000001', 'Test plan', 30, true);
+insert into public.club_members (user_id, plan_id, email, phone, address, next_order_on) values ('00000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-0000000000aa', 'asha@test.in', '9876543210', '{}', '2099-01-01');
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'COD not offered to a member whose email is unconfirmed');
+update auth.users set email_confirmed_at = now(), confirmation_sent_at = now() where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok((public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'COD offered to an active member');
+update public.club_members set status = 'paused' where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'not while the plan is paused');
+update public.club_members set status = 'cancelled' where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'not after it is cancelled');
+update public.club_members set status = 'active' where user_id = '00000000-0000-0000-0000-00000000000b';
+update public.store_settings set cod_enabled = false;
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'and to nobody while COD is off in Settings');
+update public.store_settings set cod_enabled = true;
+
 insert into t select 'cod', public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":3}]', null, '00000000-0000-0000-0000-00000000000b', 'asha@test.in', '9876543210', pg_temp.addr('29', 'Karnataka'), 'cod', 153500, 'IGNORED', null);
 select pg_temp.ok((select d.data ->> 'title' = 'Invoice' and d.tax_paise = 0 and not d.gst_applied and d.data #> '{seller,gstin}' is null and d.data #> '{buyer,gstin}' is null and d.total_paise = 153500
   from public.documents d where order_id = (select (j ->> 'id')::uuid from t where k = 'cod')), 'GST off: plain invoice, no tax, no GSTIN');
@@ -121,6 +157,7 @@ select pg_temp.fails($q$update public.documents set total_paise = 1$q$, 'edit an
 select pg_temp.fails($q$delete from public.documents$q$, 'delete an issued invoice', 'cannot be deleted');
 select pg_temp.fails($q$delete from public.audit_log$q$, 'erase the audit log', 'cannot be changed');
 
+delete from public.club_members where plan_id = '40000000-0000-0000-0000-0000000000aa';
 -- ---- Harvest Club
 insert into public.products (id, category_id, slug, name, status, club_only) values ('20000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000001', 't-club', 'Refill', 'active', true);
 insert into public.product_variants (id, product_id, label, sku, mrp_paise, selling_price_paise) values ('30000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000009', '500 g', 'CLUB1', 79900, 79900);
@@ -133,13 +170,13 @@ select public.join_club('00000000-0000-0000-0000-00000000000c', '40000000-0000-0
 select pg_temp.fails($q$select public.join_club('00000000-0000-0000-0000-00000000000c', '40000000-0000-0000-0000-000000000001', 'club@test.in', '9333333333', pg_temp.addr('29', 'Karnataka'))$q$, 'join the same plan twice', 'already on this plan');
 select pg_temp.ok((select public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', 'CLUB15', '00000000-0000-0000-0000-00000000000c', null, null, null) ->> 'coupon_error' is null), 'member code works after joining');
 select pg_temp.ok(public.run_club_orders() = 0, 'nothing due yet');
-update public.club_members set next_order_on = current_date - 1;
+update public.club_members set next_order_on = current_date - 1 where plan_id = '40000000-0000-0000-0000-000000000001';
 select pg_temp.ok(public.run_club_orders() = 1, 'due delivery becomes an order');
-update public.club_members set next_order_on = current_date - 1;
+update public.club_members set next_order_on = current_date - 1 where plan_id = '40000000-0000-0000-0000-000000000001';
 select pg_temp.ok(public.run_club_orders() = 0, 'no stock: no order');
-select pg_temp.ok((select last_problem like '%out of stock%' and status = 'active' from public.club_members), 'and the reason is kept for the admin');
+select pg_temp.ok((select last_problem like '%out of stock%' and status = 'active' from public.club_members where plan_id = '40000000-0000-0000-0000-000000000001'), 'and the reason is kept for the admin');
 select pg_temp.act('00000000-0000-0000-0000-00000000000b');
-select pg_temp.ok((select count(*) = 0 from public.club_members), 'others cannot see a membership');
+select pg_temp.ok((select count(*) = 0 from public.club_members where plan_id = '40000000-0000-0000-0000-000000000001'), 'others cannot see a membership');
 select pg_temp.fails($q$select public.join_club(auth.uid(), '40000000-0000-0000-0000-000000000001', 'x@x.in', '9333333333', '{}')$q$, 'joining without the server', 'denied');
 select pg_temp.server();
 create temp table club_ids as select id from public.club_members; grant select on club_ids to authenticated;
@@ -186,7 +223,8 @@ select public.attach_razorpay_order((select (j ->> 'id')::uuid from t where k = 
 update public.orders set expires_at = now() - interval '1 minute' where razorpay_order_id = 'order_T2';
 select pg_temp.ok(public.expire_unpaid_orders() = 1, 'one unpaid order expires');
 select pg_temp.ok((select reserved = 0 and stock = 4 from public.inventory where variant_id = '30000000-0000-0000-0000-000000000002'), 'unpaid hold is released');
-insert into t select 'cod2', public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000002","quantity":1}]', null, null, 'quick@test.in', '9000000002', pg_temp.addr('29', 'Karnataka'), 'cod', 134900, null, null);
+insert into public.club_members (user_id, plan_id, email, phone, address, next_order_on) values ('00000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-0000000000aa', 'asha@test.in', '9876543210', '{}', '2099-01-01');
+insert into t select 'cod2', public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000002","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', 'quick@test.in', '9000000002', pg_temp.addr('29', 'Karnataka'), 'cod', 134900, null, null);
 select pg_temp.ok(public.confirm_razorpay_payment('order_T2', 'pay_T2', 519600, 0) = 'on_hold', 'late payment with no stock is held, not lost');
 
 -- ---- cancel an unpaid order this month: invoice cancelled, stock back
@@ -244,4 +282,24 @@ select pg_temp.ok(public.admin_archive_or_delete_product('20000000-0000-0000-000
 select pg_temp.ok((select count(*) > 0 from public.audit_log where actor_email = 'admin@test.in' and entity = 'business_settings'), 'GST change is in the audit log');
 select pg_temp.server();
 select pg_temp.ok((select max(split_part(number, '/', 3)::int) = count(*) from public.documents where kind = 'invoice'), 'invoice numbers have no gaps');
+-- ---- a guest order joins the account of whoever proves the email is theirs
+select pg_temp.server();
+update public.orders set user_id = null, email = 'ravi@test.in' where razorpay_order_id = 'order_T1';
+select pg_temp.act('00000000-0000-0000-0000-00000000000c');
+select pg_temp.ok(public.claim_guest_orders() = 0, 'an unproven email claims nothing');
+select pg_temp.server();
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000000c'; -- made without a confirmation email
+select pg_temp.act('00000000-0000-0000-0000-00000000000c');
+select pg_temp.ok(public.claim_guest_orders() = 0, 'nor does an account nobody sent a link to');
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.ok(public.claim_guest_orders() = 0, 'nor someone with a different email');
+select pg_temp.server();
+update auth.users set confirmation_sent_at = now() where id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.act('00000000-0000-0000-0000-00000000000c');
+select pg_temp.ok(public.claim_guest_orders() = 1, 'the proven owner gets it');
+select pg_temp.ok((select count(*) = 1 from public.orders where razorpay_order_id = 'order_T1'), 'and can now see it');
+select pg_temp.act(null);
+select pg_temp.fails('select public.claim_guest_orders()', 'a visitor claims orders', 'denied');
+select pg_temp.server();
+
 rollback;

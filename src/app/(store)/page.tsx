@@ -7,6 +7,7 @@ import { FilterGrid } from "@/components/filter-grid";
 import { Hero } from "@/components/hero";
 import { Head } from "@/components/page";
 import { ProductCard } from "@/components/product-card";
+import { LastOrder } from "@/components/last-order";
 import { Rail } from "@/components/rail";
 import { RecipeCard } from "@/components/recipe-card";
 import { Reveal } from "@/components/reveal";
@@ -51,7 +52,7 @@ export default async function Home() {
   const report = reports[0];
   const org = { "@context": "https://schema.org", "@type": "Organization", name: "MIDNATURE", url: siteUrl(), ...(settings.instagram_url && { sameAs: [settings.instagram_url] }) };
   const trust = [
-    { icon: Wallet, t: "Safe checkout", d: settings.cod_enabled ? "UPI, cards or cash on delivery" : "UPI, cards and net banking" },
+    { icon: Wallet, t: "Safe checkout", d: settings.cod_enabled ? "UPI and cards, and cash on delivery for members" : "UPI, cards and net banking" },
     { icon: PackageSearch, t: "Follow every order", d: "From packing to your door" },
     { icon: ReceiptText, t: "Proper bills", d: "Download an invoice for every order" },
     { icon: FileCheck2, t: "Open lab reports", d: "Published here as they come in" },
@@ -60,6 +61,7 @@ export default async function Home() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }} />
       <Hero />
+      <LastOrder />
 
       <section aria-label="Shop by collection" className="relative overflow-hidden border-b border-line bg-white py-7 sm:py-12 lg:py-16">
         <Clouds className="top-8 right-[8%] hidden w-64 text-brand/10 lg:block" />
