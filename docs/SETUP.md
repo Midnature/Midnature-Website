@@ -4,6 +4,8 @@ Allow about an hour. Do the steps in order: the site shows an error until its da
 
 ## 1. Create the database
 
+> **Already done** on the live project ("Midnature Website Project") on 24 December 2026: all six files, the collections and the optional catalogue. Skip to step 2. The steps below are only for a **new** project, such as the staging one used to test restores. Don't use `supabase db push` on the live project: its history records the same changes under different numbers.
+
 In your Supabase project, open **SQL Editor**, and run each file from `supabase/migrations` **in this order**. Paste one, press Run, wait for "Success", then do the next.
 
 1. `20261224000100_core.sql`
@@ -17,7 +19,7 @@ Then run `supabase/seed.sql` for the collections.
 
 **Optional:** `supabase/reference-catalogue.sql` adds the honeys, combos, coming-soon items and recipes from your design. They arrive with **no stock**, so people can see them but not buy until you've checked each price.
 
-If you use the Supabase command line instead: `npx supabase link`, then `npx supabase db push`.
+For a new project you can use the Supabase command line instead: `npx supabase link`, then `npx supabase db push`.
 
 ## 2. Set up sign-in
 
