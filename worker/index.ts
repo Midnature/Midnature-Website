@@ -107,7 +107,7 @@ const worker = {
   },
 
   async scheduled(_: unknown, env: Env, ctx: ExecutionContext) {
-    const r: Response = await next.fetch(new Request("https://midnature.internal/api/cron/nightly", { headers: { authorization: `Bearer ${env.SUPABASE_SECRET_KEY ?? built.SUPABASE_SECRET_KEY}` } }), env, ctx);
+    const r: Response = await next.fetch(new Request("https://midnature.internal/api/cron/nightly", { headers: { authorization: `Bearer ${env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY}` } }), env, ctx);
     const said = await r.text();
     if (!r.ok) throw new Error(`Nightly job failed: ${r.status} ${said.slice(0, 300)}`);
     console.log("Nightly job", said);
