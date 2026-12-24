@@ -1,0 +1,83 @@
+import "server-only";
+import { publicClient } from "@/lib/supabase/public";
+import { serviceClient } from "@/lib/supabase/service";
+
+export type Variant = { id: string; label: string; sku: string; price_paise: number; mrp_paise: number; available: number; weight_grams: number | null; sort_order: number };
+export type Product = {
+  id: string; slug: string; name: string; brand: string; short_description: string | null; description: string | null; ingredients: string | null; storage_info: string | null; shelf_life: string | null;
+  badge: string | null; origin: string | null; status: "active" | "out_of_stock" | "coming_soon"; video_url: string | null; is_featured: boolean; seo_title: string | null; seo_description: string | null; updated_at: string;
+  category: { id: string; slug: string; name: string; parent_id: string | null };
+  images: { url: string; alt: string; sort_order: number }[]; variants: Variant[];
+};
+export type Category = { id: string; parent_id: string | null; slug: string; name: string; description: string | null; image_url: string | null };
+
+const SELECT = `id, slug, name, brand, short_description, description, ingredients, storage_info, shelf_life, badge, origin, status, video_url, is_featured, seo_title, seo_description, updated_at,
+  category:categories!inner(id, slug, name, parent_id), images:product_images(url, alt, sort_order), variants:product_variants(id, label, sku, price_paise, mrp_paise, available, weight_grams, sort_order)`;
+
+const tidy = (p: Product) => {
+  p.images.sort((a, b) => a.sort_order - b.sort_order);
+  p.variants.sort((a, b) => a.sort_order - b.sort_order);
+  if (p.status === "out_of_stock") p.variants.forEach((v) => (v.available = 0));
+  return p;
+};
+const sellable = (p: Product) => p.status === "coming_soon" || p.variants.length > 0;
+
+function check<T>({ data, error }: { data: T; error: { message: string } | null }) {
+  if (error) throw new Error(`Supabase: ${error.message}. Have the migrations in supabase/migrations been run?`);
+  return data;
+}
+
+export async function getProducts(opts: { categoryIds?: string[]; featured?: boolean } = {}) {
+  let q = publicClient().from("products").select(SELECT).eq("club_only", false).order("sort_order").order("name");
+  if (opts.categoryIds) q = q.in("category_id", opts.categoryIds);
+  if (opts.featured) q = q.eq("is_featured", true);
+  return (check(await q) as unknown as Product[]).map(tidy).filter(sellable);
+}
+export async function getProduct(slug: string) {
+  const p = check(await publicClient().from("products").select(SELECT).eq("slug", slug).eq("club_only", false).maybeSingle()) as unknown as Product | null;
+  return p && sellable(tidy(p)) ? p : null;
+}
+export const getCategories = async () =>
+  check(await publicClient().from("categories").select("id, parent_id, slug, name, description, image_url").order("sort_order").order("name")) as Category[];
+
+export async function getStore() {
+  const db = publicClient();
+  const [settings, bar] = await Promise.all([
+    db.from("store_settings").select("*").single(),
+    db.from("announcements").select("id, label, message, code, link_url, link_label").order("sort_order").order("created_at"),
+  ]);
+  return { settings: check(settings), announcements: check(bar) ?? [] };
+}
+export async function getReviews(productId: string) {
+  return check(await publicClient().from("reviews").select("id, display_name, rating, body, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(50)) ?? [];
+}
+
+export type Plan = { id: string; kicker: string | null; name: string; period_label: string; description: string | null; features: string[]; is_highlighted: boolean; variant: { price_paise: number; available: number } };
+export const getPlans = async () =>
+  ((check(await publicClient().from("club_plans").select("id, kicker, name, period_label, description, features, is_highlighted, variant:product_variants(price_paise, available)").order("sort_order")) ?? []) as unknown as Plan[]).filter((p) => p.variant);
+
+export type Recipe = { id: string; slug: string; title: string; minutes: number; kind: string; summary: string; image_url: string | null; ingredients: string[]; steps: string[] };
+export const getRecipes = async () => (check(await publicClient().from("recipes").select("id, slug, title, minutes, kind, summary, image_url, ingredients, steps").order("sort_order")) ?? []) as Recipe[];
+
+export type LabReport = { id: string; title: string; batch_number: string | null; lab_name: string | null; tested_on: string | null; results: { label: string; value: string }[]; file_url: string | null; product: { name: string; slug: string } | null };
+export const getLabReports = async () =>
+  (check(await publicClient().from("lab_reports").select("id, title, batch_number, lab_name, tested_on, results, file_url, product:products(name, slug)").order("tested_on", { ascending: false, nullsFirst: false })) ?? []) as unknown as LabReport[];
+
+export type Rating = { count: number; average: number };
+/** Real averages from approved buyer reviews, by product. Products without reviews simply aren't in it. */
+export async function getAllReviews() {
+  const rows = check(await publicClient().from("reviews").select("id, product_id, display_name, rating, body, created_at").order("created_at", { ascending: false }).limit(1000)) ?? [];
+  const sums = new Map<string, { n: number; t: number }>();
+  for (const r of rows) {
+    const s = sums.get(r.product_id) ?? { n: 0, t: 0 };
+    sums.set(r.product_id, { n: s.n + 1, t: s.t + r.rating });
+  }
+  return { latest: rows.slice(0, 6), ratings: Object.fromEntries([...sums].map(([k, v]) => [k, { count: v.n, average: v.t / v.n }])) as Record<string, Rating> };
+}
+
+/** The assistant's welcome, or null when chat is off. The rest of its settings stay on the server. */
+export async function getChatIntro(): Promise<string | null> {
+  if (!process.env.SUPABASE_SECRET_KEY) return null;
+  const { data } = await serviceClient().from("ai_settings").select("chat_enabled, welcome").maybeSingle();
+  return data?.chat_enabled ? data.welcome : null;
+}

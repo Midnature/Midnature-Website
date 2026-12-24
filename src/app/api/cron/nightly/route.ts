@@ -1,0 +1,23 @@
+import { timingSafeEqual } from "node:crypto";
+import { serviceClient } from "@/lib/supabase/service";
+
+/** Runs at 1 am India time: frees unpaid orders, places club deliveries that are due, and saves last month's report if it isn't there yet. */
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  if (!secret || given.length !== want.length || !timingSafeEqual(given, want)) return new Response("Not allowed", { status: 401 });
+  const db = serviceClient();
+  const expired = await db.rpc("expire_unpaid_orders");
+  const club = await db.rpc("run_club_orders");
+  const now = new Date(Date.now() + 5.5 * 3600e3);
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+  const existing = await db.from("monthly_reports").select("month").eq("month", month).maybeSingle();
+  const made = existing.data ? null : await db.rpc("generate_monthly_report", { p_month: month });
+  const error = expired.error ?? club.error ?? existing.error ?? made?.error;
+  if (error) {
+    console.error("Nightly job failed", error);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+  return Response.json({ expired: expired.data, club_orders: club.data, report: made ? month : "already saved" });
+}

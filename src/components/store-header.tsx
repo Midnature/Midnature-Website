@@ -1,0 +1,46 @@
+"use client";
+import { AnimatePresence, motion } from "framer-motion";
+import { Menu, ShoppingBag, User, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Logo } from "@/components/brand";
+import { cartActions, useCart } from "@/lib/cart";
+
+const LINKS = [["/", "Home"], ["/collections/honey", "Our Honey"], ["/collections/ghee", "Ghee & Pantry"], ["/lab-reports", "Lab Reports"], ["/our-story", "Our Story"]];
+const MORE = [["/shop", "Shop everything"], ["/collections/combos", "Honey Combos"], ["/recipes", "Recipes"], ["/track", "Track an order"], ["/contact", "Contact us"]];
+
+export function StoreHeader() {
+  const count = useCart().items.reduce((n, i) => n + i.quantity, 0);
+  const path = usePathname();
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === path; // moving to another page closes the menu
+  const at = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-cream/90 backdrop-blur-md">
+      <div className="wrap flex h-[4.5rem] items-center justify-between gap-4 sm:h-24">
+        <button className="-ml-2 p-2 lg:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpenAt(open ? null : path)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">{open ? "Close menu" : "Open menu"}</span></button>
+        <Link href="/" aria-label="MIDNATURE home"><Logo /></Link>
+        <nav aria-label="Main" className="hidden gap-9 lg:flex">
+          {LINKS.map(([href, name]) => <Link key={href} href={href} aria-current={at(href) ? "page" : undefined} className="relative py-2 font-medium after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current]:after:scale-x-100">{name}</Link>)}
+        </nav>
+        <div className="-mr-2 flex items-center gap-1 sm:gap-4">
+          <Link href="/account" className="rounded-full p-2 transition-colors hover:bg-gold-wash"><User aria-hidden /><span className="sr-only">Your account</span></Link>
+          <button className="relative rounded-full p-2 transition-colors hover:bg-gold-wash" onClick={() => cartActions.open(true)}><ShoppingBag aria-hidden /><span className="sr-only">Open cart, {count} items</span>
+            <motion.span key={count} initial={{ scale: 0.6 }} animate={{ scale: 1 }} aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-bold text-gold-light">{count}</motion.span>
+          </button>
+        </div>
+      </div>
+      <AnimatePresence>
+        {open && (
+          <motion.nav id="menu" aria-label="Mobile" initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.3 }} className="absolute inset-x-0 top-full overflow-hidden border-b border-gold/40 bg-cream shadow-xl lg:hidden">
+            <div className="wrap max-h-[75svh] overflow-y-auto py-4">
+              {LINKS.map(([href, name]) => <Link key={href} href={href} aria-current={at(href) ? "page" : undefined} className="display block border-b border-line py-3.5 text-xl aria-[current]:text-honey!">{name}</Link>)}
+              <div className="grid grid-cols-2 gap-x-4 pt-4">{MORE.map(([href, name]) => <Link key={href} href={href} className="py-2 text-muted">{name}</Link>)}</div>
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
+    </header>
+  );
+}

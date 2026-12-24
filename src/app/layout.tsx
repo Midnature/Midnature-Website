@@ -1,0 +1,18 @@
+import type { Metadata } from "next";
+import { siteUrl } from "@/lib/env";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  title: { default: "MIDNATURE | Honey and ghee", template: "%s | MIDNATURE" },
+  description: "Honey and ghee from MIDNATURE, delivered across India.",
+  openGraph: { siteName: "MIDNATURE", locale: "en_IN", type: "website" },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en-IN" className="h-full antialiased">
+      <body className="flex min-h-full flex-col">{children}</body>
+    </html>
+  );
+}

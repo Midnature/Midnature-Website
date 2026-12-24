@@ -1,0 +1,16 @@
+import { deleteLabReport, saveLabReport } from "../actions";
+import { UploadField } from "@/components/admin/upload";
+import { ActionForm, Field, Submit } from "@/components/form";
+import { Badge, Empty, PageHead, Panel } from "@/components/ui";
+import { requireAdmin } from "@/lib/auth";
+import { today } from "@/lib/format";
+import { must } from "@/lib/must";
+
+export const metadata = { title: "Lab reports" };
+type L = { id: string; title: string; product_id: string | null; batch_number: string | null; lab_name: string | null; tested_on: string | null; results: { label: string; value: string }[]; file_url: string | null; is_published: boolean };
+export default async function LabReports() {
+  const { supabase: db } = await requireAdmin();
+  const [list, products] = await Promise.all([db.from("lab_reports").select("*").order("created_at", { ascending: false }).then(must), db.from("products").select("id, name").is("archived_at", null).order("name").then(must)]);
+  const form = (r?: L) => <ActionForm action={saveLabReport} resetOnOk={!r}>{r && <input type="hidden" name="id" value={r.id} />}<Field label="Title"><input className="field" name="title" required defaultValue={r?.title} placeholder="Kashmiri Acacia, winter batch" /></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Product"><select className="field" name="product_id" defaultValue={r?.product_id ?? ""}><option value="">Not one product</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Batch number"><input className="field" name="batch_number" defaultValue={r?.batch_number ?? ""} /></Field><Field label="Laboratory"><input className="field" name="lab_name" defaultValue={r?.lab_name ?? ""} /></Field><Field label="Tested on"><input className="field" type="date" name="tested_on" max={today()} defaultValue={r?.tested_on ?? ""} /></Field></div><Field label="Results" hint="Copy them from the report, one per line, as Test: result"><textarea className="field" name="results" rows={5} placeholder={"C4 sugars: Not detected\nMoisture: 18%"} defaultValue={r?.results.map((x) => `${x.label}: ${x.value}`).join("\n")} /></Field><UploadField name="file_url" bucket="lab-reports" value={r?.file_url} label="The lab's report" /><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_published" defaultChecked={r?.is_published} />Published</label><Submit>Save report</Submit></ActionForm>;
+  return <><PageHead title="Lab reports" /><div className="grid items-start gap-6 xl:grid-cols-2"><Panel title="All reports" flush>{list.length ? <ul className="divide-y divide-line">{(list as L[]).map((r) => <li key={r.id}><details><summary className="flex justify-between px-4 py-3 hover:bg-gold-wash"><span>{r.title}</span><Badge value={r.is_published ? "active" : "hidden"}>{r.is_published ? "Published" : "Hidden"}</Badge></summary><div className="border-t border-line bg-cream p-4">{form(r)}<ActionForm action={deleteLabReport} confirm={`Delete ${r.title}?`} className="mt-4"><input type="hidden" name="id" value={r.id} /><Submit className="link text-sm text-bad">Delete report</Submit></ActionForm></div></details></li>)}</ul> : <Empty>No reports yet. The newest published one appears on the homepage.</Empty>}</Panel><Panel title="Add a report">{form()}</Panel></div></>;
+}

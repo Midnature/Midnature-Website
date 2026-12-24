@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@import "@fontsource-variable/noto-serif/wght.css";
+@import "@fontsource-variable/noto-serif/wght-italic.css";
+@import "@fontsource-variable/roboto/wght.css";
+
+/* Every colour, font and corner on the site comes from here. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #10342a;
+  --color-muted: #54695f;
+  --color-line: #e2ddd0;
+  --color-cream: #f9f7f3;
+  --color-sand: #f1ece4;
+  --color-wash: #f3f0e8;
+  --color-brand: #10342a;
+  --color-brand-dark: #0a231c;
+  --color-moss: #48634f;
+  --color-leaf: #2f6249;
+  --color-olive: #2b3a22;
+  --color-gold: #c49a45;
+  --color-gold-light: #e6c981;
+  --color-gold-wash: #f3e8cf;
+  --color-honey: #8a6418; /* gold that is dark enough to read as text on cream */
+  --color-good: #1c6b45;
+  --color-good-wash: #e2f2e8;
+  --color-warn: #7d5100;
+  --color-warn-wash: #fbeecf;
+  --color-bad: #a3271b;
+  --color-bad-wash: #fbe9e7;
+  --font-sans: "Roboto Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Noto Serif Variable", ui-serif, Georgia, serif;
+  --ease-soft: cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@layer base {
+  body { background: var(--color-white); color: var(--color-ink); font-family: var(--font-sans); }
+  :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+  ::selection { background: var(--color-gold); color: var(--color-brand-dark); }
+  button, [role="button"], summary, select, label:has(input[type="checkbox"], input[type="radio"]) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  h1, h2, h3 { text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+}
+
+@utility btn {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50;
+}
+@utility pill {
+  @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full px-7 py-3 text-[0.95rem] font-semibold whitespace-nowrap transition-[background-color,color,box-shadow,transform] duration-300 active:scale-[0.98] disabled:opacity-50;
+}
+@utility display {
+  @apply font-serif font-bold tracking-tight text-brand;
+}
+@utility kicker {
+  @apply flex items-center gap-2.5 text-[0.8rem] font-semibold tracking-[0.16em] uppercase text-honey;
+  &::before { content: ""; @apply h-0.5 w-7 bg-gold; }
+}
+
+@layer components {
+  .field { @apply block w-full min-h-10 rounded-md border border-line bg-white px-3 py-2 text-base sm:text-sm placeholder:text-muted/70 disabled:bg-wash; border-color: #a9b3aa; }
+  .btn-main { @apply btn bg-brand text-white hover:bg-brand-dark; }
+  .btn-plain { @apply btn border border-line bg-white hover:bg-wash; border-color: #a9b3aa; }
+  .btn-danger { @apply btn border border-bad/40 bg-white text-bad hover:bg-bad-wash; }
+  /* ---- storefront ---- */
+  .wrap { @apply mx-auto w-full max-w-[92rem] px-5 sm:px-8 lg:px-12; }
+  .h-section { @apply display text-[1.85rem] leading-tight sm:text-[2.6rem]; }
+  .kicker-mid { @apply kicker justify-center; }
+  .kicker-mid::after { content: ""; @apply h-0.5 w-7 bg-gold; }
+  .pill-green { @apply pill bg-brand text-white hover:bg-leaf; }
+  .pill-gold { @apply pill bg-gold text-brand-dark hover:bg-gold-light; }
+  .pill-line { @apply pill border border-brand/25 bg-white/70 text-brand hover:border-gold hover:bg-gold-wash; }
+  .card { @apply rounded-2xl border border-line bg-white; }
+  .forest { background: radial-gradient(120% 140% at 0% 100%, #35401f 0%, transparent 45%), linear-gradient(100deg, #1c3322 0%, #10342a 48%, #2f6249 100%); }
+  .ring-gold { background: conic-gradient(from 210deg, #c49a45, #e6c981, #48634f, #10342a, #c49a45); }
+  .rail { @apply flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 lg:gap-7; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > * { @apply snap-start; }
+  .prose-x { @apply max-w-[68ch] space-y-4 leading-relaxed text-muted; }
+  .prose-x h2 { @apply display pt-6 text-xl; }
+  .prose-x ul { @apply list-disc space-y-1.5 pl-5 marker:text-gold; }
+  .prose-x a { @apply text-brand underline decoration-gold underline-offset-4; }
+
+  .link { @apply underline decoration-line underline-offset-4 hover:decoration-current; }
+  .panel { @apply rounded-lg border border-line bg-white; }
+  .table-x { @apply w-full text-sm; }
+  .table-x th { @apply border-b border-line px-3 py-2.5 text-left font-medium text-muted whitespace-nowrap; }
+  .table-x td { @apply border-b border-line px-3 py-3 align-top; }
+  .table-x tr:last-child td { @apply border-b-0; }
+  .table-x .num { @apply text-right tabular-nums whitespace-nowrap; }
+}
+
+@layer utilities {
+  .marquee { animation: marquee 38s linear infinite; }
+  .marquee-box:hover .marquee, .marquee-box:focus-within .marquee { animation-play-state: paused; }
+  .bee { offset-rotate: 0deg; animation: bee 15s ease-in-out infinite alternate; }
+  .bee-wing { transform-origin: 50% 100%; animation: wing 0.14s linear infinite alternate; }
+  .drift { animation: drift 24s ease-in-out infinite alternate; }
+  .slow-zoom { animation: zoom 14s ease-out both; }
+}
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes bee { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes wing { from { transform: scaleY(1); } to { transform: scaleY(0.72); } }
+@keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
+@keyframes zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
