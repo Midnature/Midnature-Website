@@ -10,7 +10,8 @@
   // 1 am India time: frees unpaid orders, places club deliveries that are due, saves last month's report.
   "triggers": { "crons": ["30 19 * * *"] },
   "observability": { "enabled": true },
-  "workers_dev": true,
+  // Off until launch: a deploy by mistake gets no public address. Test previews have their own switch below.
+  "workers_dev": false,
   "preview_urls": true,
   // Values typed in the Cloudflare dashboard survive a deploy.
   "keep_vars": true,

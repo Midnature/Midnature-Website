@@ -78,6 +78,8 @@ The Supabase address and publishable key are public by design and are already in
 | `EMAIL_FROM` | Step 6 |
 | `SITE_URL` | Only once you have a domain: your address, no slash at the end |
 
+**The live site has no address until you add your domain** (`workers_dev` is `false` in `wrangler.jsonc`), so nothing goes public by accident.
+
 **Test addresses** end in `workers.dev`. They are kept out of search engines, but anyone with the link can open them, and they use the real database.
 
 **Your domain:** add the domain to Cloudflare (it shows you which nameservers to set where you bought it). Then the Worker > **Settings > Domains & Routes > Add > Custom domain**. Cloudflare makes the DNS record and the SSL certificate. Check existing DNS records, email ones above all, before you switch nameservers. Then set `SITE_URL`, and update the address in step 2 and in Razorpay.
