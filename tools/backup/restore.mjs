@@ -73,7 +73,7 @@ async function main() {
 async function restoreFiles({ r2, manifest, url, base, key }) {
   const db = await connect(url);
   let have;
-  try { have = new Map((await db.query("select bucket_id as b, name as n, trim(both '\"' from metadata ->> 'eTag') as e from storage.objects")).rows.map((o) => [`${o.b}/${o.n}`, o.e])); } finally { await db.end(); }
+  try { have = new Map((await db.query("select bucket_id as b, name as n, trim(both '\"' from metadata ->> 'eTag') as e from storage.objects o where to_jsonb(o) ->> 'archived_at' is null and coalesce(to_jsonb(o) ->> 'is_delete_marker', 'false') = 'false'")).rows.map((o) => [`${o.b}/${o.n}`, o.e])); } finally { await db.end(); }
   const todo = manifest.storage.filter((f) => have.get(`${f.bucket}/${f.path}`) !== f.md5);
   await pool(todo, 3, async (f) => {
     const b = await r2.get(`files/${f.sha256}`);

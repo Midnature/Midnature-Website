@@ -39,7 +39,7 @@ export async function backup({ kind, by = "admin", ifDue = false }) {
     const tables = [];
     for (const { s, t } of names) { const r = (await db.query(fingerprint(s, t))).rows[0]; tables.push({ schema: s, name: t, rows: r.n, mark: r.mark }); }
     const accounts = (await db.query("select count(*)::text as n from auth.users")).rows[0].n;
-    const listing = (await db.query("select bucket_id as bucket, name as path, updated_at as at, metadata ->> 'mimetype' as type, metadata ->> 'cacheControl' as cache from storage.objects where name not like '%.emptyFolderPlaceholder' order by 1, 2")).rows;
+    const listing = (await db.query("select bucket_id as bucket, name as path, updated_at as at, metadata ->> 'mimetype' as type, metadata ->> 'cacheControl' as cache from storage.objects o where name not like '%.emptyFolderPlaceholder' and to_jsonb(o) ->> 'archived_at' is null and coalesce(to_jsonb(o) ->> 'is_delete_marker', 'false') = 'false' order by 1, 2")).rows;
     const version = (await db.query("show server_version")).rows[0].server_version;
     const dump = (...a) => run("pg_dump", ["-d", url, `--snapshot=${snap}`, "--no-owner", ...a]);
     await dump("-Fc", "-n", "public", "-n", "private", "-f", path.join(tmp, "database.dump"));
@@ -77,7 +77,7 @@ export async function backup({ kind, by = "admin", ifDue = false }) {
     });
     await db.query("commit");
     for (const g of gone) { // fine if it was deleted a moment ago, a fault if Supabase still lists it
-      if ((await db.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [g.bucket, g.path])).rowCount) throw new Safe("Supabase lists a file that it can't provide", `${g.bucket}/${g.path}`);
+      if ((await db.query("select 1 from storage.objects o where bucket_id = $1 and name = $2 and to_jsonb(o) ->> 'archived_at' is null and coalesce(to_jsonb(o) ->> 'is_delete_marker', 'false') = 'false'", [g.bucket, g.path])).rowCount) throw new Safe("Supabase lists a file that it can't provide", `${g.bucket}/${g.path}`);
     }
     storage.sort((a, b) => (a.bucket + a.path < b.bucket + b.path ? -1 : 1));
 
