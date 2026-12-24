@@ -29,7 +29,7 @@ const whole = (f: FormData, k: string, name: string) => { const v = text(f, k); 
 class Bad extends Error {}
 const refresh = async () => {
   revalidatePath("/", "layout");
-  // For two minutes this person skips the one-minute page cache, so they see their own change on the shop.
+  // For two minutes this person skips the kept shop pages, so they see their own change on the shop.
   (await cookies()).set("mn_fresh", "1", { maxAge: 120, path: "/", httpOnly: true, sameSite: "lax" });
 };
 

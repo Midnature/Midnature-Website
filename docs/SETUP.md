@@ -102,7 +102,7 @@ Checked in December 2026. These limits can change.
 | Razorpay | No monthly fee; takes a share of each online payment | |
 | Chat assistant | No limit of its own: it is part of the site | |
 
-**The 10 ms limit is the one to watch.** Shop pages are kept ready for a minute, so most visits need very little. Admin, account and checkout pages are drawn for each person and may need more than 10 ms. Look at **Workers & Pages > midnature-website > Metrics** for "Exceeded CPU limit". If you see it, Cloudflare's Workers Paid plan (from $5 a month) removes the problem with no change to the site. Nothing turns it on without you.
+**The 10 ms limit is the one to watch.** Public shop pages are kept by Cloudflare for five minutes (and cleared when you save a change in the admin), so most visits need very little. Account, cart, checkout, chat and admin pages are never kept. Admin, account and checkout pages are drawn for each person and may need more than 10 ms. Look at **Workers & Pages > midnature-website > Metrics** for "Exceeded CPU limit". If you see it, Cloudflare's Workers Paid plan (from $5 a month) removes the problem with no change to the site. Nothing turns it on without you.
 
 ## 5. Connect Razorpay
 

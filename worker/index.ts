@@ -1,5 +1,10 @@
-/* The front door on Cloudflare. It keeps finished shop pages for a minute, runs the nightly job, and hands
-   everything else to Next.js. Pages that depend on who is looking are never kept. */
+/* The front door on Cloudflare. It hands public shop pages to a kept copy, answers the chat's "anything new?" question,
+   runs the nightly job, and passes everything else to Next.js.
+
+   Only ShopPages (below) has a cache in front of it, switched on in wrangler.jsonc. The front door has none, and only
+   sends ShopPages the public addresses in PUBLIC, without cookies or sign-ins. So an account, admin, cart, checkout,
+   chat or API answer has no way into the cache. */
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- made by the build, so it may not exist yet
@@ -9,64 +14,94 @@ import { default as next } from "../.open-next/worker.js";
 import { production as built } from "../.open-next/cloudflare/next-env.mjs";
 import { projectUrl } from "../src/lib/project-url";
 
-type ExecutionContext = { waitUntil(p: Promise<unknown>): void };
-type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: string; NEXT_PUBLIC_SUPABASE_URL?: string; NEXT_PUBLIC_SUPABASE_ANON_KEY?: string; CF_VERSION_METADATA?: { id: string } };
+type Shop = { fetch(r: Request, o?: { cache: "no-store" }): Promise<Response>; clear(): Promise<unknown> };
+type ExecutionContext = { waitUntil(p: Promise<unknown>): void; exports: { ShopPages: Shop } };
+type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: string; NEXT_PUBLIC_SUPABASE_URL?: string; NEXT_PUBLIC_SUPABASE_ANON_KEY?: string };
 
-const FRESH = 60; // seconds a page is served as it is
-const STALE = 3600; // up to here it is still served once, while a new one is made behind it
-const PUBLIC = /^\/(shop|our-story|lab-reports|track|shipping-returns|privacy|terms|cart|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
+const FRESH = 300; // seconds a page is served as it is
+const STALE = 3600; // for this long after that it is still served, while a new one is made behind it
+const PUBLIC = /^\/(shop|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
+// Admin pages whose changes show in the shop. Saving on one of them clears the kept pages.
+const SHOWS = /^\/admin\/(products|categories|inventory|announcements|settings|recipes|lab-reports|reviews|club|coupons|support\/setup)(\/|$)/;
 // What Next.js looks at when it answers a click inside the site.
 const SHAPE = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
+const KEY = "mn-key";
 
-type Kept = { at: number; status: number; headers: [string, string][]; body: ArrayBuffer };
-const near = new Map<string, Kept>(); // this copy of the Worker
-const LIMIT = 80;
+const hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-async function keyFor(request: Request, url: URL, env: Env) {
-  if (request.method !== "GET" || !PUBLIC.test(url.pathname) || request.headers.has("authorization")) return null;
+/** The same page asked for in the same way always gets the same address, whoever is asking. */
+async function publicRequest(request: Request, url: URL): Promise<Request | null> {
+  if (request.method !== "GET" || !PUBLIC.test(url.pathname) || request.headers.has("authorization") || url.searchParams.has(KEY)) return null;
   const extra = [...url.searchParams.keys()].filter((k) => k !== "_rsc" && !/^(utm_|fbclid|gclid)/.test(k));
   if (extra.length) return null;
-  const shape = SHAPE.map((h) => request.headers.get(h) ?? "").join("\n");
-  const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(shape));
-  const mark = [...new Uint8Array(sum)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
-  // The version is part of the name: a page from an older build would point at files that are gone.
-  return `https://pages.midnature.internal/${env.CF_VERSION_METADATA?.id ?? "1"}${url.pathname}?v=${mark}`;
-}
-const age = (k: Kept) => (Date.now() - k.at) / 1000;
-const reply = (k: Kept, how: string) => new Response(k.body, { status: k.status, headers: [...k.headers, ["x-midnature-cache", how]] });
-
-async function far(key: string): Promise<Kept | null> {
-  const r = await (caches as unknown as { default: Cache }).default.match(key).catch(() => undefined);
-  if (!r) return null;
-  return { at: Number(r.headers.get("x-kept-at")), status: 200, headers: [...r.headers].filter(([h]) => h !== "x-kept-at" && h !== "cf-cache-status" && h !== "age"), body: await r.arrayBuffer() };
+  const to = new URL(url.pathname, url.origin), rsc = url.searchParams.get("_rsc"), headers = new Headers();
+  if (rsc !== null) to.searchParams.set("_rsc", rsc);
+  // Only these headers go along: nothing about the visitor can reach a page that is kept for all.
+  for (const h of ["accept", ...SHAPE]) { const v = request.headers.get(h); if (v !== null) headers.set(h, v); }
+  to.searchParams.set(KEY, (await hex([url.host, ...SHAPE.map((h) => request.headers.get(h) ?? "")].join("\n"))).slice(0, 24));
+  return new Request(to, { headers });
 }
 
-async function make(key: string, request: Request, env: Env, ctx: ExecutionContext): Promise<Kept> {
-  // No cookies, so nothing about one visitor can end up in a page kept for all.
-  const headers = new Headers(request.headers);
-  headers.delete("cookie");
-  const r: Response = await next.fetch(new Request(request.url, { headers }), env, ctx);
-  if (r.status !== 200 || r.headers.has("set-cookie")) return { at: 0, status: r.status, headers: [...r.headers] as [string, string][], body: await r.arrayBuffer() };
-  const keep = new Headers(r.headers);
-  keep.set("cache-control", "public, max-age=0, must-revalidate");
-  const page: Kept = { at: Date.now(), status: 200, headers: [...keep] as [string, string][], body: await r.arrayBuffer() };
-  if (near.size >= LIMIT) near.delete(near.keys().next().value!);
-  near.set(key, page);
-  const store = new Headers(keep);
-  store.set("cache-control", `public, max-age=${STALE}`);
-  store.set("x-kept-at", String(page.at));
-  store.delete("vary");
-  ctx.waitUntil((caches as unknown as { default: Cache }).default.put(key, new Response(page.body.slice(0), { headers: store })).catch(() => {}));
-  return page;
+/** Draws public pages. Cloudflare keeps the result and answers from it without running this. */
+export class ShopPages extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    url.searchParams.delete(KEY);
+    if (!this.env.SITE_URL) process.env.SITE_URL ??= url.origin;
+    const headers = new Headers(request.headers);
+    headers.delete("cookie"); headers.delete("authorization");
+    const r: Response = await next.fetch(new Request(url, { headers }), this.env, this.ctx);
+    const body = await r.arrayBuffer(); // the whole page first, so half a page is never kept
+    const out = new Headers(r.headers);
+    out.delete("vary"); // the address already tells the versions apart
+    out.set("cache-control", "public, max-age=0, must-revalidate"); // browsers always ask again
+    const keep = r.status === 200 && !r.headers.has("set-cookie") && PUBLIC.test(url.pathname);
+    out.set("cloudflare-cdn-cache-control", keep ? `public, max-age=${FRESH}, stale-while-revalidate=${STALE}, stale-if-error=${STALE}` : "no-store");
+    if (keep) out.set("cache-tag", "shop");
+    return new Response(body, { status: r.status, headers: out });
+  }
+  async clear() { return (this.ctx as unknown as { cache?: { purge(o: { tags: string[] }): Promise<unknown> } }).cache?.purge({ tags: ["shop"] }); }
+}
+
+const settings = (env: Env) => ({ base: env.NEXT_PUBLIC_SUPABASE_URL ?? built.NEXT_PUBLIC_SUPABASE_URL, key: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? built.NEXT_PUBLIC_SUPABASE_ANON_KEY, secret: env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY });
+const jarOf = (request: Request) => new Map(parseCookieHeader(request.headers.get("cookie") ?? "").map((c) => [c.name, c.value ?? ""]));
+
+/** "Has anything changed in this chat?" The answer is only a fingerprint, never a message: when it differs, the browser
+    loads the chat the usual way, with every check. Anything unexpected answers with an error, which also makes it load. */
+async function chatNews(request: Request, url: URL, env: Env): Promise<Response> {
+  const say = (status: number, mark?: string) => Response.json({ mark: mark ?? null }, { status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" } });
+  if (request.method !== "GET") return say(405);
+  const { base, key, secret } = settings(env), jar = jarOf(request);
+  let r: Response;
+  if (url.pathname === "/api/chat/news") {
+    // The customer: known by the secret cookie of this chat. Asking also marks them as still here, as loading does.
+    const token = jar.get("mn_chat");
+    if (!token || token.length > 100 || !secret) return say(401);
+    const since = new Date(Date.now() - 7 * 864e5).toISOString();
+    r = await fetch(`${projectUrl(base)}/rest/v1/chat_sessions?token_hash=eq.${await hex(token)}&last_message_at=gte.${since}&select=status,last_message_at,user_id,support_tickets(number,status)`, { method: "PATCH", headers: { apikey: secret, ...(secret.startsWith("sb_") ? {} : { authorization: `Bearer ${secret}` }), "content-type": "application/json", prefer: "return=representation" }, body: JSON.stringify({ customer_seen_at: new Date().toISOString() }) });
+  } else {
+    // The team: the database is asked as the signed-in person, so its own rules decide what they may see.
+    const parts = [...jar].filter(([n]) => /^sb-[^=]*-auth-token(\.\d+)?$/.test(n)).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })).map(([, v]) => v).join("");
+    let access: unknown;
+    try { access = JSON.parse(parts.startsWith("base64-") ? new TextDecoder().decode(Uint8Array.from(atob(parts.slice(7).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))) : parts).access_token; } catch { /* not signed in */ }
+    if (typeof access !== "string") return say(401);
+    const id = url.searchParams.get("id");
+    if (id !== null && !/^[0-9a-f-]{36}$/.test(id)) return say(400);
+    const what = id ? `id=eq.${id}&select=status,last_message_at,support_tickets(status,assigned_to,note)` : "select=id,status,last_message_at,admin_seen_at,support_tickets(status)&order=last_message_at.desc&limit=100";
+    r = await fetch(`${projectUrl(base)}/rest/v1/chat_sessions?${what}`, { headers: { apikey: key, authorization: `Bearer ${access}` } });
+  }
+  const found = await r.text();
+  if (!r.ok || found === "[]") return say(r.ok ? 404 : r.status === 401 ? 401 : 502);
+  return say(200, (await hex(found)).slice(0, 24));
 }
 
 /** Renews a sign-in that is about to run out, before the page needs it. It grants nothing: every page, action and
     database row still checks who is asking. */
 async function renew(request: Request, url: URL, env: Env): Promise<{ request: Request; set: string[] }> {
   const was = request.headers.get("cookie") ?? "", set: string[] = [];
-  const base = env.NEXT_PUBLIC_SUPABASE_URL ?? built.NEXT_PUBLIC_SUPABASE_URL, key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? built.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { base, key } = settings(env);
   if (!/(^|; )sb-[^=]*auth-token/.test(was) || !base || !key || !/^\/(admin|account|checkout|club|order|login|signup|reset-password|api)(\/|$)/.test(url.pathname)) return { request, set };
-  const jar = new Map(parseCookieHeader(was).map((c) => [c.name, c.value ?? ""]));
+  const jar = jarOf(request);
   const db = createServerClient(projectUrl(base), key, {
     cookies: {
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
@@ -86,24 +121,27 @@ const worker = {
     if (url.pathname.startsWith("/api/cron")) return new Response("Not found", { status: 404 }); // only the clock below may run it
     if (!env.SITE_URL) process.env.SITE_URL ??= url.origin;
 
-    const key = await keyFor(request, url, env);
+    if (url.pathname === "/api/chat/news" || url.pathname === "/api/admin/chats/news") return chatNews(request, url, env);
+
+    const page = await publicRequest(request, url);
     let out: Response;
-    if (!key) {
+    if (page) {
+      // Someone who has just changed something in the admin sees it at once.
+      const editing = /(^|; )mn_fresh=1/.test(request.headers.get("cookie") ?? "");
+      out = await (editing ? ctx.exports.ShopPages.fetch(page, { cache: "no-store" }) : ctx.exports.ShopPages.fetch(page));
+      out = new Response(out.body, out);
+      out.headers.set("x-midnature-cache", (out.headers.get("cf-cache-status") ?? "none").toLowerCase());
+      out.headers.set("vary", [...SHAPE, "accept-encoding"].join(", "));
+      for (const h of ["cf-cache-status", "cloudflare-cdn-cache-control", "cache-tag", "age"]) out.headers.delete(h);
+    } else {
       const { request: asked, set } = await renew(request, url, env);
       out = await next.fetch(asked, env, ctx);
-      if (set.length) { out = new Response(out.body, out); set.forEach((c) => out.headers.append("set-cookie", c)); }
+      out = new Response(out.body, out);
+      set.forEach((c) => out.headers.append("set-cookie", c));
+      if (!out.headers.has("cache-control")) out.headers.set("cache-control", "private, no-store");
+      if (request.method === "POST" && SHOWS.test(url.pathname) && out.headers.getSetCookie().some((c) => c.startsWith("mn_fresh=1"))) ctx.waitUntil(ctx.exports.ShopPages.clear().catch((e) => console.error("Kept pages not cleared", e)));
     }
-    else {
-      // Someone who has just changed something in the admin sees it at once.
-      const have = /(^|; )mn_fresh=1/.test(request.headers.get("cookie") ?? "") ? null : near.get(key) ?? (await far(key));
-      if (have && age(have) < STALE) {
-        near.set(key, have);
-        const old = age(have) >= FRESH;
-        if (old) ctx.waitUntil(make(key, request, env, ctx).catch((e) => console.error("Page refresh failed", e)));
-        out = reply(have, old ? "stale" : "hit");
-      } else out = reply((await make(key, request, env, ctx)), "miss");
-    }
-    if (url.hostname.endsWith(".workers.dev")) { out = new Response(out.body, out); out.headers.set("x-robots-tag", "noindex"); } // test address: keep it out of Google
+    if (url.hostname.endsWith(".workers.dev")) out.headers.set("x-robots-tag", "noindex"); // test address: keep it out of Google
     return out;
   },
 

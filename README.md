@@ -28,7 +28,7 @@ Other commands: `npm run preview` (runs it as Cloudflare does; do this before a 
 | `src/app/admin` | Admin pages, and `actions.ts` with every admin change |
 | `src/app/api` | Cart pricing, checkout, Razorpay, nightly job |
 | `src/components` | Shared pieces; `components/admin` is admin only |
-| `worker/index.ts` | The front door on Cloudflare: page cache, sign-in renewal, nightly job |
+| `worker/index.ts` | The front door on Cloudflare: the kept public pages, the chat's "anything new?" check, sign-in renewal, nightly job |
 | `src/lib/support` | The assistant: understanding words (`language.ts`), its rules (`brain.ts`), order codes, opening hours |
 | `tools/backup`, `.github/workflows` | Daily backups to R2, checks and restore |
 | `src/lib/pdf`, `src/lib/reports` | Invoices, labels and reports, drawn in the browser |

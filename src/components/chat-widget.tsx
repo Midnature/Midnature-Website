@@ -1,4 +1,5 @@
 "use client";
+import { newsMark } from "@/lib/news";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Headset, MessageCircle, Minus, SendHorizontal, Tag, ThumbsDown, ThumbsUp, Truck } from "lucide-react";
 import Image from "next/image";
@@ -116,7 +117,17 @@ export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudg
   const status = state?.status;
   useEffect(() => { // a person may be typing back
     if (!open || (status !== "waiting" && status !== "human")) return;
-    const t = setInterval(() => { if (!document.hidden) load(); }, 4000);
+    let last: string | null = null, at = 0, busy = false;
+    const t = setInterval(async () => {
+      if (document.hidden || busy) return;
+      busy = true;
+      const mark = await newsMark("/api/chat/news");
+      if (!mark || mark !== last || Date.now() - at > 60000) { // once a minute it loads anyway, in case
+        last = mark; at = Date.now(); // read before loading, so a message arriving in between shows next time
+        await load();
+      }
+      busy = false;
+    }, 4000);
     return () => clearInterval(t);
   }, [open, status, load]);
   const count = state?.messages.length ?? 0;

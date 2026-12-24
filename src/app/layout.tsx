@@ -6,6 +6,7 @@ export const generateMetadata = (): Metadata => ({
   metadataBase: new URL(siteUrl()),
   title: { default: "MIDNATURE | Honey and ghee", template: "%s | MIDNATURE" },
   description: "Honey and ghee from MIDNATURE, delivered across India.",
+  icons: { icon: { url: "/icon.svg", type: "image/svg+xml", sizes: "any" } }, // a plain file, so it never wakes the Worker
   openGraph: { siteName: "MIDNATURE", locale: "en_IN", type: "website" },
 });
 
