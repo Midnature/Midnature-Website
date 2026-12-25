@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/link";
+import { AskMihi } from "@/components/ask-mihi";
 import { Mandala } from "@/components/decor";
+import { getChatIntro } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Our story", description: "Why MIDNATURE exists, and how our honey gets from the forest to your table.", alternates: { canonical: "/our-story" } };
 
@@ -11,7 +13,8 @@ const PLACES = [
   { src: "jujube-branch", alt: "Round fruit on a thorny jujube branch", name: "Ancient Gold", href: "/products/sidr-reserve-raw-honey", text: "Jujube, the thorny family that the Sidr tree belongs to.", at: "", drop: "" },
 ];
 
-export default function OurStory() {
+export default async function OurStory() {
+  const chat = await getChatIntro();
   return (
     <>
       <div className="relative isolate flex min-h-[60svh] phone:min-h-[45svh] items-end overflow-hidden"><Image src="/images/jarfield.jpg" alt="Three MIDNATURE honey jars on a wooden table in front of a golden field at sunrise" fill preload sizes="100vw" className="-z-20 object-cover object-[70%_50%]" /><div className="absolute inset-0 -z-10 bg-linear-to-t from-brand-dark/85 via-brand-dark/20 to-transparent" />
@@ -40,6 +43,14 @@ export default function OurStory() {
               <h2>What comes next</h2><p>The same patience suits a kitchen. Hand-churned bilona ghee, wood-pressed oil and jaggery are on their way. <Link href="/collections/ghee">Ask to be told when they arrive.</Link></p></div>
             <span className="relative block aspect-[4/3] overflow-hidden rounded-3xl bg-sand md:aspect-[4/5]"><Image src="/images/white-blossom.jpg" alt="White blossom hanging among green leaves" fill sizes="(min-width: 768px) 40vw, 100vw" className="object-cover" /></span>
           </div>
+        </div>
+      </section>
+      <section aria-labelledby="mihi" className="bg-cream py-11 sm:py-16">
+        <div className="wrap flex max-w-4xl! flex-col items-center gap-6 text-center sm:flex-row sm:gap-10 sm:text-left">
+          <Image src="/images/mihi-face.jpg" alt="Drawing of MIHI, a girl with flowers in her hair, looking up" width={160} height={160} className="size-32 shrink-0 rounded-full border-2 border-gold/50 object-cover sm:size-40" />
+          <div><h2 id="mihi" className="display text-2xl sm:text-3xl">The one who stops to look</h2>
+            <p className="mt-3 text-lg leading-relaxed text-muted">Every walk in the forest has someone who falls behind, crouched over a flower. In our story, that is MIHI. She is our little nature explorer, and the part of MIDNATURE that never stopped being curious. Her camera and notebook go where the wonders are, and she brings the stories back to you.</p>
+            {chat && <AskMihi className="link mt-4 font-semibold" />}</div>
         </div>
       </section>
       <div className="forest border-t-4 border-gold py-12 text-center sm:py-16"><p className="font-serif text-3xl font-bold text-white">Start with one jar</p><Link href="/collections/honey" className="pill-gold mt-6">Explore the honeys</Link></div>

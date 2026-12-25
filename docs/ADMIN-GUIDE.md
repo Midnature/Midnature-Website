@@ -24,6 +24,7 @@ If a refund says Razorpay gave no clear answer, press **Check with Razorpay** be
 Open **Products**, choose one, and you can change all of this yourself:
 
 - **Story title:** the name above the product's name, such as Mangrove Gold.
+- **MIHI's note:** end a honey's description with a new line that starts `From MIHI's notebook:` and it shows under the story with her picture. Delete the line to remove it.
 - **Highlights:** up to six short lines. Only write what you can show is true.
 - **Story picture:** the wide picture lower on the product's page. Leave it empty and that section isn't shown.
 - **What's inside:** the jars in a combo or basket, with their size and number.

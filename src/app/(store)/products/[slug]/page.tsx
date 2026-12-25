@@ -11,6 +11,7 @@ import { ProductBuy, ProductGallery } from "@/components/product-detail";
 import { ReviewCard } from "@/components/review-card";
 import { getProduct, getProducts, getReviews } from "@/lib/catalog";
 import { siteUrl } from "@/lib/env";
+import { splitNote } from "@/lib/notebook";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -38,6 +39,7 @@ export default async function ProductPage({ params }: Props) {
   // Packs that hold this honey come first, so the two are easy to find from each other.
   const packs = others.filter((x) => x.contents.some((c) => c.item.slug === p.slug));
   const more = packs.length ? packs.slice(0, 4) : others.filter((x) => x.status !== "coming_soon").slice(0, 4);
+  const { story, note } = splitNote(p.description);
   return (
     <Page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
@@ -63,7 +65,8 @@ export default async function ProductPage({ params }: Props) {
       {(p.tagline || p.story_image_url) && (
         <section className={`relative isolate mt-14 overflow-hidden sm:mt-20 ${p.story_image_url ? "grid items-center gap-7 md:grid-cols-2 md:gap-14" : "rounded-3xl bg-sand px-6 pt-12 pb-44 sm:px-12 sm:pt-16 sm:pb-56"}`}>
           {p.story_image_url ? <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl bg-sand"><Image src={p.story_image_url} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" /></span> : <Drawing name={(["village", "lotus", "grass"] as const)[p.sort_order % 3]} className="inset-x-0 bottom-0 -z-10 h-40 w-full opacity-30 sm:h-52" />}
-          <div className={p.story_image_url ? "" : "mx-auto max-w-2xl"}><h2 className="display text-3xl sm:text-4xl">{p.tagline || p.name}</h2>{p.tagline && p.description && <div className="mt-5 max-w-prose text-lg leading-relaxed whitespace-pre-line">{p.description}</div>}</div>
+          <div className={p.story_image_url ? "" : "mx-auto max-w-2xl"}><h2 className="display text-3xl sm:text-4xl">{p.tagline || p.name}</h2>{p.tagline && story && <div className="mt-5 max-w-prose text-lg leading-relaxed whitespace-pre-line">{story}</div>}
+            {p.tagline && note && <figure className="mt-7 flex max-w-prose items-start gap-4"><Image src="/images/mihi-face.jpg" alt="" width={56} height={56} className="size-14 shrink-0 rounded-full border border-gold/50 object-cover" /><div><blockquote className="font-serif text-lg leading-relaxed text-brand italic">{note}</blockquote><figcaption className="mt-1 text-sm text-muted">From MIHI&apos;s notebook</figcaption></div></figure>}</div>
         </section>
       )}
       {reviews.length > 0 && (

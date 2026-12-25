@@ -171,7 +171,7 @@ export default async function Home() {
           <div className="wrap relative grid items-center gap-8 md:grid-cols-[4fr_5fr] lg:gap-20">
             <div><p className="kicker">The little wonder seeker</p><h2 id="meet-mihi" className="h-section mt-3">Meet MIHI</h2>
               <blockquote className="mt-4 font-serif text-xl leading-relaxed text-brand italic sm:text-2xl">“The world is full of little wonders. I just happen to notice them.”</blockquote>
-              <p className="mt-4 max-w-prose leading-relaxed text-muted sm:text-lg">MIHI is the storyteller of our love for nature, and our automated shopping assistant. Tell her what you like, and she&apos;ll help you find your honey.</p><AskMihi /></div>
+              <div className="mt-4 max-w-prose space-y-3 leading-relaxed text-muted sm:text-lg"><p>Meet Mihi — the curious little soul behind MIDNATURE. She finds stories in nature, discovers the beauty in little things, and brings us closer to the wonders of the natural world.</p><p>With her camera, notebook and endless curiosity, she&apos;s here to explore, share and help you discover something wonderful.</p></div><AskMihi /></div>
             <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl"><Image src="/images/mihi.jpg" alt="Drawing of MIHI in a garden, holding a camera and smiling up at a small bird" fill sizes="(min-width: 768px) 55vw, 100vw" className="object-cover" /></span>
           </div>
         </section>

@@ -1,3 +1,4 @@
+import { splitNote } from "@/lib/notebook";
 import "server-only";
 import { getCategories, getPlans, getProducts, getStore, type Product, type Variant } from "@/lib/catalog";
 import { quote } from "@/lib/checkout";
@@ -79,7 +80,7 @@ export function named(h: Heard, products: Product[]): Product[] {
 
 const LIGHT = /light|floral|pale|delicate|mild|clear/i, DARK = /dark|deep|caramel|bold|robust|full-bodied|savoury|herbal/i;
 const USES: Record<Use, RegExp> = { tea: /\btea\b|coffee/i, milk: /\bmilk\b/i, cook: /marinade|dressing|cooking|glaze|baking/i, bread: /toast|bread|curd|yogurt|spoon/i, daily: /everyday|daily|easiest/i };
-const about = (p: Product) => `${p.short_description ?? ""}. ${p.description ?? ""}`;
+const about = (p: Product) => `${p.short_description ?? ""}. ${splitNote(p.description).story}`;
 /** The catalogue's own sentence that fits, so a reason is never made up. */
 const because = (p: Product, test?: RegExp) => (test && about(p).split(/(?<=[.!?])\s+|\n+/).find((s) => test.test(s))?.trim()) || p.short_description?.replace(/\.?$/, ".") || "";
 function fit(p: Product, m: Memory) {
@@ -269,7 +270,7 @@ function approved(c: Ctx, need: number): string | null {
 }
 
 /** Always plain about being a program, whichever way it is asked. */
-function whoAmI(c: Ctx): string { chips(c, "explore", "choose", "track", "human"); return c.t({ en: "I'm MIHI, MIDNATURE's automated shopping assistant, not a person. I can help you choose, compare honeys, check offers, track an order, or pass you to our team.", hi: "मैं MIHI हूँ, MIDNATURE का ऑटोमैटिक शॉपिंग असिस्टेंट, इंसान नहीं। चुनने, ऑफ़र, ऑर्डर ट्रैक करने या टीम तक पहुँचाने में मदद मिलेगी।", hl: "Main MIHI hoon, MIDNATURE ki automatic shopping assistant, insaan nahi. Choose karne, offers, order track karne ya team tak pahunchane mein help milegi." }); }
+function whoAmI(c: Ctx): string { chips(c, "explore", "choose", "track", "human"); return c.t({ en: "I'm MIHI, MIDNATURE's little nature explorer. I notice small wonders and share their stories.\n\nI'm also the shop's automated assistant, not a person. I can help you choose, compare honeys, check offers, track an order, or pass you to our team.", hi: "मैं MIHI हूँ, MIDNATURE की नन्ही प्रकृति-खोजी। मैं छोटी-छोटी अद्भुत चीज़ें देखती हूँ और उनकी कहानियाँ सुनाती हूँ।\n\nमैं इस दुकान की ऑटोमैटिक असिस्टेंट भी हूँ, इंसान नहीं। चुनने, ऑफ़र, ऑर्डर ट्रैक करने या टीम तक पहुँचाने में मदद मिलेगी।", hl: "Main MIHI hoon, MIDNATURE ki nanhi nature explorer. Main chhoti-chhoti khoobsurat cheezein dhoondhti hoon aur unki kahaniyan sunati hoon.\n\nMain is shop ki automatic assistant bhi hoon, insaan nahi. Choose karne, offers, order track karne ya team tak pahunchane mein help milegi." }); }
 /** Works out one reply. The order of the checks matters: safety and people first, selling last. */
 async function decide(c: Ctx): Promise<string> {
   const { h, m, t, products } = c, has = (i: string) => h.ideas.has(i), any = (...i: string[]) => i.some(has);
