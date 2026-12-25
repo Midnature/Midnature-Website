@@ -43,11 +43,14 @@ const github = (path: string, body?: object) => fetch(`${env.GITHUB_API_URL || "
   method: body ? "POST" : "GET", body: body && JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(10000),
   headers: { authorization: `Bearer ${env.BACKUP_GITHUB_TOKEN}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "midnature-website" },
 });
+/** GitHub only starts jobs whose files are on the main branch. */
+const NOT_ON_MAIN = "GitHub doesn't have the backup job yet. Its files are on the launch branch, and GitHub only starts jobs that are on main.";
 async function start(workflow: string, inputs: Record<string, string>): Promise<string | null> {
   try {
     const r = await github(`workflows/${workflow}/dispatches`, { ref: "main", inputs });
     if (r.ok) return null;
     console.error("GitHub refused to start", workflow, r.status, (await r.text()).slice(0, 300));
+    if (r.status === 404 && (await github(`workflows/${workflow}`)).status === 404) return NOT_ON_MAIN;
     return r.status === 401 ? "GitHub no longer accepts BACKUP_GITHUB_TOKEN. It has probably expired: make a new one." : r.status === 403 || r.status === 404 ? "BACKUP_GITHUB_TOKEN isn't allowed to start this. It needs Actions: Read and write on the website's repository." : `GitHub couldn't start it (status ${r.status}). Try again in a few minutes.`;
   } catch (e) {
     console.error("GitHub not reached", e);
@@ -58,14 +61,20 @@ export const startBackup = (kind: "daily" | "manual", by: string) => start("back
 export const startRestore = (backup: string, target: Restore["target"], what: string, confirm: string) => start("restore.yml", { backup, target, what, confirm, by: "admin" });
 
 export type Job = { name: string; status: string; conclusion: string | null; created_at: string; html_url: string };
-/** The newest job at GitHub, to notice one that is queued, or that stopped before it could write its own status. */
-export async function newestJob(): Promise<Job | null> {
-  if (!canStart()) return null;
+export type GitHub = { job: Job | null; expires: string | null; problem: string | null };
+/** The newest job at GitHub, to notice one that is queued, or that stopped before it could write its own status; and
+    whether the key still works. The key itself is never shown or logged. */
+export async function askGithub(): Promise<GitHub> {
+  if (!canStart()) return { job: null, expires: null, problem: null };
   try {
-    const r = await github("runs?per_page=10");
-    if (!r.ok) return null;
-    return ((await r.json()) as { workflow_runs: Job[] }).workflow_runs.find((x) => /^(Backup|Restore)/.test(x.name)) ?? null;
-  } catch { return null; }
+    const [r, file] = await Promise.all([github("runs?per_page=10"), github("workflows/backup.yml")]);
+    const until = Date.parse((r.headers.get("github-authentication-token-expiration") ?? "").replace(" UTC", "Z").replace(" ", "T"));
+    const expires = Number.isNaN(until) ? null : new Date(until).toISOString();
+    if (r.status === 401) return { job: null, expires, problem: "GitHub no longer accepts BACKUP_GITHUB_TOKEN. It has probably expired: make a new one." };
+    if (!r.ok) return { job: null, expires, problem: "BACKUP_GITHUB_TOKEN can't see this repository's jobs. It needs Actions: Read and write on it." };
+    const job = ((await r.json()) as { workflow_runs: Job[] }).workflow_runs.find((x) => /^(Backup|Restore)/.test(x.name)) ?? null;
+    return { job, expires, problem: file.status === 404 ? NOT_ON_MAIN : null };
+  } catch { return { job: null, expires: null, problem: null }; }
 }
 
 /** True when it said it was running but has gone quiet for longer than a job is allowed to take. */

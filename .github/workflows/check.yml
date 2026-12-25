@@ -1,0 +1,35 @@
+name: Checks
+# Runs for every change on the working branch. It uses invented records in a throwaway database and holds no keys.
+on:
+  push: { branches: [launch] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      scratch:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: scratch }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      SCRATCH_DB_URL: postgres://postgres:scratch@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/tools
+      - name: Backup and restore, a whole disaster from start to finish
+        run: node tools/backup/selftest.mjs
+      - name: Database rules
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 "$SCRATCH_DB_URL" -c "create database rules"
+          export DB=postgres://postgres:scratch@localhost:5432/rules
+          psql -X -q -v ON_ERROR_STOP=1 "$DB" -f supabase/tests/shim.sql
+          for f in supabase/migrations/*.sql; do psql -X -q -1 -v ON_ERROR_STOP=1 "$DB" -f "$f"; done
+          psql -X -q -At -v ON_ERROR_STOP=1 "$DB" -f supabase/seed.sql -f supabase/tests/logic.sql > /tmp/rules.txt 2>&1 || { tail -20 /tmp/rules.txt; exit 1; }
+          echo "$(grep -c 'ok  ' /tmp/rules.txt) database checks passed"
+      - run: npm ci --silent
+      - run: npm run typecheck
+      - run: npm run lint

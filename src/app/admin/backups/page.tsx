@@ -5,7 +5,7 @@ import { ActionForm, Submit } from "@/components/form";
 import Link from "@/components/link";
 import { Badge, Empty, PageHead, Panel } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { REPO, canStart, getStatus, hoursSince, lastGood, missingStore, newestJob, sizeOf, stuck, type Restore, type Run, type Status } from "@/lib/backups";
+import { REPO, canStart, getStatus, hoursSince, lastGood, missingStore, askGithub, sizeOf, stuck, type Restore, type Run, type Status } from "@/lib/backups";
 import { dateTime } from "@/lib/format";
 
 export const metadata = { title: "Backup & Recovery" };
@@ -19,9 +19,10 @@ export default async function Backups() {
   await requireAdmin();
   const missing = missingStore();
   let s: Status = { runs: [], restores: [] }, problem = "";
-  const [status, job] = await Promise.allSettled([missing.length ? Promise.resolve(s) : getStatus(), newestJob()]);
+  const [status, job] = await Promise.allSettled([missing.length ? Promise.resolve(s) : getStatus(), askGithub()]);
   if (status.status === "fulfilled") s = status.value; else problem = (status.reason as Error).message;
-  const gh = job.status === "fulfilled" ? job.value : null;
+  const hub = job.status === "fulfilled" ? job.value : null, gh = hub?.job ?? null;
+  const daysLeft = hub?.expires ? Math.floor(-hoursSince(hub.expires) / 24) : null;
   const good = lastGood(s), newest = s.runs[0], ago = good ? hoursSince(good.finished ?? good.started) : null;
   const moving = [...s.runs.slice(0, 1), ...s.restores.slice(0, 1)].some((r) => r.status === "running" && !stuck(r));
   const waiting = gh && gh.status !== "completed" && !moving;
@@ -46,7 +47,9 @@ export default async function Backups() {
         <Panel title="Back up now"><p className="mb-4 text-sm text-muted">Every day at about 1 am, records, photos and videos are copied to private storage at Cloudflare, away from Supabase. The first of each month is kept for two years. Press this before a big change.</p>
           <ActionForm action={backUpNow}><Submit>{waiting || moving ? "Back up again" : "Back up now"}</Submit></ActionForm>
           {(waiting || moving) && <p role="status" className="mt-3 text-sm">{waiting ? "Waiting for GitHub to start…" : `${(newest?.status === "running" ? newest : s.restores[0]).stage}…`}</p>}
-          {!canStart() && <p className="mt-3 text-sm text-warn">Not connected: add BACKUP_GITHUB_TOKEN in Cloudflare.</p>}
+          {!canStart() && <p className="mt-3 text-sm text-warn">Not connected: add BACKUP_GITHUB_TOKEN in Cloudflare. The website can&apos;t copy a database itself, so this key lets it ask GitHub to do it. It should only have Actions: Read and write, on this repository.</p>}
+          {hub?.problem && <p role="alert" className="mt-3 rounded-md bg-bad-wash p-3 text-sm text-bad">{hub.problem}</p>}
+          {daysLeft !== null && !hub?.problem && <p className={`mt-3 text-sm ${daysLeft < 21 ? "text-warn" : "text-muted"}`}>The GitHub key works for {daysLeft} more days{daysLeft < 21 && ". Make a new one before then"}.</p>}
           {s.used != null && s.limit && <div className="mt-5 border-t border-line pt-4 text-sm"><p className="flex justify-between"><span>Backup storage</span><span className="tabular-nums">{sizeOf(s.used)} of {sizeOf(s.limit)}</span></p><div className="mt-2 h-1.5 rounded-full bg-sand"><div className={`h-full rounded-full ${s.used / s.limit > 0.8 ? "bg-bad" : "bg-gold"}`} style={{ width: `${Math.max(1, Math.min(100, (s.used / s.limit) * 100))}%` }} /></div><p className="mt-2 text-xs text-muted">Backups stop at this limit, which sits under Cloudflare&apos;s free 10 GB, so a bill can&apos;t start by surprise.</p></div>}</Panel>
       </div>
       <div className="mt-6"><Panel title="Backup history" flush>{s.runs.length ? <table className="table-x"><thead><tr><th>Started</th><th>Kind</th><th>Status</th><th className="num">Database</th><th className="num">Photos and videos</th><th>Download</th></tr></thead><tbody>{s.runs.slice(0, 60).map((r) => <History key={r.id} r={r} />)}</tbody></table> : <Empty>{missing.length ? "This fills in once backups are connected." : "No backups yet. Press Back up now to make the first."}</Empty>}</Panel></div>
