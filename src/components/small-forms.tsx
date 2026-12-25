@@ -1,7 +1,8 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { joinNewsletter, notifyMe } from "@/app/(store)/actions";
 import { Submit } from "@/components/form";
+import { welcomed } from "@/lib/welcomed";
 
 export function NotifyMe({ productId, name, out }: { productId: string; name: string; out?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -22,6 +23,7 @@ export function NotifyMe({ productId, name, out }: { productId: string; name: st
 
 export function Newsletter() {
   const [state, run] = useActionState(joinNewsletter, null);
+  useEffect(() => { if (state?.ok) welcomed(); }, [state]);
   return (
     <form action={run} className="mt-4">
       <div className="flex rounded-full border border-gold/35 bg-brand-dark/70 p-1.5 focus-within:border-gold">

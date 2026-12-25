@@ -3,11 +3,11 @@ import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { saveProduct, type ProductInput } from "@/app/admin/actions";
 import { Field } from "@/components/form";
 import { Panel } from "@/components/ui";
-import { upload, uploadHint } from "@/components/admin/upload";
+import { upload, UploadField, uploadHint } from "@/components/admin/upload";
 import { fromPaise, rupees, toPaise } from "@/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the raw database row */
@@ -17,6 +17,7 @@ const blank = (): V => ({ key: crypto.randomUUID(), id: null, label: "", sku: ""
 /** The same sum the database does, shown while typing. */
 function final(v: V) {
   const mrp = toPaise(v.mrp), price = toPaise(v.price);
+  if (!v.active && !v.mrp && !v.price) return { f: null, save: 0, pct: 0 }; // prepared, price to come
   if (!mrp || !price) return { error: "" };
   if (price > mrp) return { error: "The selling price can't be higher than the MRP" };
   const off = v.kind === "none" ? 0 : v.kind === "percent" ? (/^\d{1,2}$/.test(v.off) ? Math.round((price * Number(v.off)) / 100) : -1) : toPaise(v.off) ?? -1;
@@ -26,13 +27,24 @@ function final(v: V) {
   return { f, save: mrp - f, pct: Math.floor(((mrp - f) * 100) / mrp) };
 }
 
-export function ProductEditor({ product: p, categories, gst }: { product: any; categories: { id: string; name: string; parent_id: string | null }[]; gst: { gst_enabled: boolean; default_gst_rate: number | null; prices_include_gst: boolean } }) {
+type Msg = { ok?: string; error?: string };
+type Props = { product: any; items: { id: string; name: string }[]; categories: { id: string; name: string; parent_id: string | null }[]; gst: { gst_enabled: boolean; default_gst_rate: number | null; prices_include_gst: boolean } };
+
+/** Starts afresh from the database after each save. The message lives out here so that it isn't lost when that happens. */
+export function ProductEditor(props: Props) {
+  const [msg, setMsg] = useState<Msg>({});
+  return <Editor key={props.product?.updated_at ?? "new"} {...props} msg={msg} setMsg={setMsg} />;
+}
+
+function Editor({ product: p, categories, gst, items, msg, setMsg }: Props & { msg: Msg; setMsg: (m: Msg) => void }) {
   const router = useRouter();
   const [images, setImages] = useState<{ url: string; alt: string }[]>(() => [...(p?.product_images ?? [])].sort((a: any, b: any) => a.sort_order - b.sort_order).map(({ url, alt }: any) => ({ url, alt })));
   const [video, setVideo] = useState<string | null>(p?.video_url ?? null);
-  const [vs, setVs] = useState<V[]>(() => (p?.product_variants.length ? [...p.product_variants].sort((a: any, b: any) => a.sort_order - b.sort_order).map((v: any): V => ({ key: v.id, id: v.id, label: v.label, sku: v.sku, mrp: fromPaise(v.mrp_paise), price: fromPaise(v.selling_price_paise), kind: v.discount_kind, off: v.discount_kind === "fixed" ? fromPaise(v.discount_value) : v.discount_value ? String(v.discount_value) : "", weight: v.weight_grams ? String(v.weight_grams) : "", low: String(v.inventory?.low_stock_at ?? 5), active: v.is_active, stock: v.inventory?.stock ?? 0 })) : [{ ...blank(), key: "first" }]));
+  const [vs, setVs] = useState<V[]>(() => (p?.product_variants.length ? [...p.product_variants].sort((a: any, b: any) => a.sort_order - b.sort_order).map((v: any): V => ({ key: v.id, id: v.id, label: v.label, sku: v.sku, mrp: v.mrp_paise ? fromPaise(v.mrp_paise) : "", price: v.selling_price_paise ? fromPaise(v.selling_price_paise) : "", kind: v.discount_kind, off: v.discount_kind === "fixed" ? fromPaise(v.discount_value) : v.discount_value ? String(v.discount_value) : "", weight: v.weight_grams ? String(v.weight_grams) : "", low: String(v.inventory?.low_stock_at ?? 5), active: v.is_active, stock: v.inventory?.stock ?? 0 })) : [{ ...blank(), key: "first" }]));
+  const [inside, setInside] = useState<{ key: string; item_id: string; size_label: string; quantity: string }[]>(() => [...(p?.contents ?? [])].sort((a: any, b: any) => a.sort_order - b.sort_order).map((c: any) => ({ key: c.item_id, item_id: c.item_id, size_label: c.size_label, quantity: String(c.quantity) })));
+  const put = (key: string, d: object) => setInside((l) => l.map((x) => (x.key === key ? { ...x, ...d } : x)));
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const [reloading, reload] = useTransition();
   const change = (key: string, d: Partial<V>) => setVs((l) => l.map((v) => (v.key === key ? { ...v, ...d } : v)));
   const move = (i: number, d: number) => setImages((l) => { const n = [...l]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
 
@@ -59,23 +71,26 @@ export function ProductEditor({ product: p, categories, gst }: { product: any; c
     const input: ProductInput = {
       id: p?.id ?? null, name: t("name"), slug: t("slug"), category_id: t("category_id"), brand: t("brand"), short_description: t("short_description"), description: t("description"), ingredients: t("ingredients"), storage_info: t("storage_info"), shelf_life: t("shelf_life"), badge: t("badge"), origin: t("origin"), club_only: f.has("club_only"),
       status: t("status") as ProductInput["status"], is_featured: f.has("is_featured"), sort_order: Number(t("sort_order")) || 0, hsn_code: t("hsn_code"), gst_rate: t("gst_rate") === "" ? null : Number(t("gst_rate")), seo_title: t("seo_title"), seo_description: t("seo_description"), video_url: video, images,
-      variants: used.map((v) => ({ id: v.id, label: v.label, sku: v.sku, mrp_paise: toPaise(v.mrp)!, selling_price_paise: toPaise(v.price)!, discount_kind: v.kind, discount_value: v.kind === "none" ? 0 : v.kind === "percent" ? Number(v.off) : toPaise(v.off)!, weight_grams: Number(v.weight) || null, low_stock_at: Number(v.low) || 0, is_active: v.active })),
+      tagline: t("tagline"), highlights: t("highlights").split("\n").map((x) => x.trim()).filter(Boolean), story_image_url: t("story_image_url") || null, contents: inside.map((x) => ({ item_id: x.item_id, size_label: x.size_label, quantity: Number(x.quantity) || 1 })),
+      variants: used.map((v) => ({ id: v.id, label: v.label, sku: v.sku, mrp_paise: toPaise(v.mrp), selling_price_paise: toPaise(v.price), discount_kind: v.kind, discount_value: v.kind === "none" ? 0 : v.kind === "percent" ? Number(v.off) : toPaise(v.off)!, weight_grams: Number(v.weight) || null, low_stock_at: Number(v.low) || 0, is_active: v.active })),
     };
     const r = await saveProduct(input).catch(() => ({ error: "We lost the connection. Try again." } as { id?: string; error?: string }));
     setBusy(null);
     if (r.error) return setMsg({ error: r.error });
-    if (!p) router.push(`/admin/products/${r.id}`); else { setMsg({ ok: "Saved" }); router.refresh(); }
+    if (!p) router.push(`/admin/products/${r.id}`); else { setMsg({ ok: "Saved" }); reload(() => router.refresh()); }
   }
 
   const tree = categories.filter((c) => !c.parent_id).flatMap((c) => [c, ...categories.filter((x) => x.parent_id === c.id)]);
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form onSubmit={submit}><fieldset disabled={busy === "save" || reloading} className="min-w-0 space-y-6">
       <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
         <div className="min-w-0 space-y-6">
           <Panel title="Product"><div className="space-y-4">
             <Field label="Name"><input className="field" name="name" required defaultValue={p?.name} maxLength={140} /></Field>
+            <Field label="Story title (optional)" hint="A name such as Mangrove Gold, shown above the product's name"><input className="field" name="tagline" defaultValue={p?.tagline ?? ""} maxLength={40} /></Field>
             <Field label="Short description" hint="One line, shown on product cards"><input className="field" name="short_description" defaultValue={p?.short_description ?? ""} maxLength={240} /></Field>
             <Field label="Description"><textarea className="field" name="description" rows={6} defaultValue={p?.description ?? ""} /></Field>
+            <Field label="Highlights (optional)" hint="One on each line, up to 6. Only say what you can show is true."><textarea className="field" name="highlights" rows={3} defaultValue={(p?.highlights ?? []).join("\n")} /></Field>
             <div className="grid gap-4 sm:grid-cols-2"><Field label="Ingredients"><textarea className="field" name="ingredients" rows={2} defaultValue={p?.ingredients ?? ""} /></Field><Field label="Storage"><textarea className="field" name="storage_info" rows={2} defaultValue={p?.storage_info ?? ""} /></Field></div>
             <Field label="Shelf life" hint="For example, best before 18 months from packing"><input className="field" name="shelf_life" maxLength={300} defaultValue={p?.shelf_life ?? ""} /></Field>
           </div></Panel>
@@ -91,12 +106,16 @@ export function ProductEditor({ product: p, categories, gst }: { product: any; c
             </ul><p className="mt-3 text-xs text-muted">{uploadHint("product-images")}. Landscape photos around 1200 × 1000 fit the cards best.</p>
             <div className="mt-6 border-t border-line pt-4"><p className="mb-2 text-sm font-medium">Video (one, optional)</p>{video && <video src={video} controls className="mb-3 max-h-64 rounded-lg" />}<div className="flex items-center gap-4"><label className="btn-plain has-focus-visible:outline-2">{busy === "video" ? "Uploading…" : video ? "Replace video" : "Add video"}<input type="file" className="sr-only" accept="video/mp4,video/webm" disabled={!!busy} onChange={async (e) => { const fl = e.target.files?.[0]; e.target.value = ""; if (!fl) return; setBusy("video"); setMsg({}); try { setVideo(await upload("product-videos", fl)); } catch (x) { setMsg({ error: (x as Error).message }); } setBusy(null); }} /></label>{video && <button type="button" className="link text-sm text-bad" onClick={() => setVideo(null)}>Delete video</button>}<span className="text-xs text-muted">{uploadHint("product-videos")}</span></div></div>
           </Panel>
+          <Panel title="What's inside (for combos and baskets)">
+            <ul className="space-y-3">{inside.map((x) => <li key={x.key} className="grid grid-cols-[1fr_auto] items-end gap-3 sm:grid-cols-[2fr_1fr_5rem_auto]"><Field label="Product" className="max-sm:col-span-2"><select className="field" value={x.item_id} onChange={(e) => put(x.key, { item_id: e.target.value })}><option value="">Choose</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field><Field label="Size"><input className="field" value={x.size_label} placeholder="250 g" maxLength={40} onChange={(e) => put(x.key, { size_label: e.target.value })} /></Field><Field label="How many"><input className="field" inputMode="numeric" value={x.quantity} onChange={(e) => put(x.key, { quantity: e.target.value.replace(/\D/g, "") })} /></Field><button type="button" className="link min-h-10 text-sm text-bad" onClick={() => setInside((l) => l.filter((y) => y.key !== x.key))}>Remove</button></li>)}</ul>
+            <button type="button" className="btn-plain mt-3" onClick={() => setInside((l) => [...l, { key: crypto.randomUUID(), item_id: "", size_label: "", quantity: "1" }])}><Plus aria-hidden size={16} />Add an item</button><p className="mt-3 text-xs text-muted">Links this pack and its honeys to each other in the shop. The pack keeps its own stock: selling one doesn&apos;t take jars off the single honeys.</p>
+          </Panel>
           <Panel title="Sizes, prices and stock">
             <ul className="space-y-5">{vs.map((v) => { const r = final(v); return (
               <li key={v.key} className="rounded-lg border border-line p-4">
                 <div className="grid gap-3 sm:grid-cols-4"><Field label="Size or pack"><input className="field" value={v.label} placeholder="500 g" onChange={(e) => change(v.key, { label: e.target.value })} /></Field><Field label="SKU"><input className="field uppercase" value={v.sku} onChange={(e) => change(v.key, { sku: e.target.value.toUpperCase() })} /></Field><Field label="Weight (grams)"><input className="field" inputMode="numeric" value={v.weight} onChange={(e) => change(v.key, { weight: e.target.value.replace(/\D/g, "") })} /></Field><Field label="Low-stock alert at"><input className="field" inputMode="numeric" value={v.low} onChange={(e) => change(v.key, { low: e.target.value.replace(/\D/g, "") })} /></Field>
                   <Field label="MRP (₹)"><input className="field" inputMode="decimal" value={v.mrp} onChange={(e) => change(v.key, { mrp: e.target.value })} /></Field><Field label="Selling price (₹)"><input className="field" inputMode="decimal" value={v.price} onChange={(e) => change(v.key, { price: e.target.value })} /></Field><Field label="Extra discount"><select className="field" value={v.kind} onChange={(e) => change(v.key, { kind: e.target.value as V["kind"], off: "" })}><option value="none">None</option><option value="percent">Percentage</option><option value="fixed">Amount (₹)</option></select></Field>{v.kind !== "none" && <Field label={v.kind === "percent" ? "Percent off" : "₹ off"}><input className="field" inputMode="decimal" value={v.off} onChange={(e) => change(v.key, { off: e.target.value })} /></Field>}</div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm">{r.f !== undefined ? <p>Customer pays <strong className="text-lg">{rupees(r.f)}</strong>{r.save > 0 && <> <s className="text-muted">{v.mrp && rupees(toPaise(v.mrp))}</s> <span className="font-medium text-good">{r.pct}% off, saves {rupees(r.save)}</span></>}</p> : <p className={r.error ? "text-bad" : "text-muted"}>{r.error || "Enter the MRP and selling price"}</p>}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm">{r.f === null ? <p className="text-muted">Shown as “coming soon”. Add both prices and tick On sale when you&apos;re ready.</p> : r.f !== undefined ? <p>Customer pays <strong className="text-lg">{rupees(r.f)}</strong>{r.save > 0 && <> <s className="text-muted">{v.mrp && rupees(toPaise(v.mrp))}</s> <span className="font-medium text-good">{r.pct}% off, saves {rupees(r.save)}</span></>}</p> : <p className={r.error ? "text-bad" : "text-muted"}>{r.error || "Enter the MRP and selling price"}</p>}
                   <div className="flex items-center gap-4">{v.stock !== null && <Link className="link" href="/admin/inventory">{v.stock} in stock</Link>}<label className="flex items-center gap-2"><input type="checkbox" checked={v.active} onChange={(e) => change(v.key, { active: e.target.checked })} />On sale</label><button type="button" className="link text-bad" onClick={() => setVs((l) => l.filter((x) => x.key !== v.key))}>Remove</button></div></div>
               </li>); })}</ul>
             <button type="button" className="btn-plain mt-4" onClick={() => setVs((l) => [...l, blank()])}><Plus aria-hidden size={16} />Add a size</button><p className="mt-3 text-xs text-muted">Save the product, then add stock on the Inventory page. Every stock change is recorded there.</p>
@@ -107,12 +126,12 @@ export function ProductEditor({ product: p, categories, gst }: { product: any; c
             <Field label="Category"><select className="field" name="category_id" required defaultValue={p?.category_id ?? ""}><option value="">Choose</option>{tree.map((c) => <option key={c.id} value={c.id}>{c.parent_id ? "— " : ""}{c.name}</option>)}</select></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_featured" defaultChecked={p?.is_featured} />Featured</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="club_only" defaultChecked={p?.club_only} />Sold only through a Harvest Club plan</label>
             <Field label="Position" hint="Lower numbers come first"><input className="field" name="sort_order" type="number" defaultValue={p?.sort_order ?? 0} /></Field></div></Panel>
-          <Panel title="Details"><div className="space-y-4"><Field label="Brand"><input className="field" name="brand" defaultValue={p?.brand ?? "MIDNATURE"} /></Field><Field label="Place of origin" hint="For example, Kashmir Valley"><input className="field" name="origin" maxLength={60} defaultValue={p?.origin ?? ""} /></Field><Field label="Label on the photo" hint="For example, Bestseller. Only say it if it's true."><input className="field" name="badge" maxLength={24} defaultValue={p?.badge ?? ""} /></Field></div></Panel>
+          <Panel title="Details"><div className="space-y-4"><Field label="Brand"><input className="field" name="brand" defaultValue={p?.brand ?? "MIDNATURE"} /></Field><Field label="Place of origin" hint="For example, Kashmir Valley"><input className="field" name="origin" maxLength={60} defaultValue={p?.origin ?? ""} /></Field><UploadField bucket="product-images" name="story_image_url" label="Story picture (optional)" value={p?.story_image_url ?? null} /><Field label="Label on the photo" hint="For example, Bestseller. Only say it if it's true."><input className="field" name="badge" maxLength={24} defaultValue={p?.badge ?? ""} /></Field></div></Panel>
           {gst.gst_enabled ? <Panel title="GST"><div className="space-y-4"><Field label="GST rate (%)" hint={`Leave empty for the store rate, ${gst.default_gst_rate}%. Prices ${gst.prices_include_gst ? "include" : "don't include"} GST.`}><input className="field" name="gst_rate" type="number" min={0} max={100} step="0.01" defaultValue={p?.gst_rate ?? ""} /></Field><Field label="HSN code"><input className="field" name="hsn_code" inputMode="numeric" defaultValue={p?.hsn_code ?? ""} /></Field></div></Panel> : <><input type="hidden" name="gst_rate" value={p?.gst_rate ?? ""} /><input type="hidden" name="hsn_code" value={p?.hsn_code ?? ""} /></>}
           <Panel title="Search engines"><div className="space-y-4"><Field label="Web address" hint="Made from the name if empty"><input className="field" name="slug" defaultValue={p?.slug ?? ""} /></Field><Field label="Title"><input className="field" name="seo_title" maxLength={120} defaultValue={p?.seo_title ?? ""} /></Field><Field label="Description"><textarea className="field" name="seo_description" rows={3} maxLength={320} defaultValue={p?.seo_description ?? ""} /></Field></div></Panel>
         </div>
       </div>
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-4 border-t border-gold bg-cream px-4 py-3 sm:-mx-8 sm:px-8"><button className="btn-main" disabled={!!busy}>{busy === "save" ? "Saving…" : "Save product"}</button>{(msg.error || msg.ok) && <p role={msg.error ? "alert" : "status"} className={`text-sm ${msg.error ? "text-bad" : "text-good"}`}>{msg.error ?? msg.ok}</p>}</div>
-    </form>
+    </fieldset></form>
   );
 }

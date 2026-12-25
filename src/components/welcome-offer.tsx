@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { useCart, cartActions } from "@/lib/cart";
 import { rupees } from "@/lib/format";
 import { lastOrder } from "@/lib/last-order";
+import { WELCOME_KEY as KEY } from "@/lib/welcomed";
 
 export type Offer = { code: string; percent: number; min_order: number; max_discount: number | null; ends_at: string | null; open: boolean };
-const KEY = "mn-welcome", REST = 30 * 864e5;
+const REST = 30 * 864e5;
 const seen = () => { try { return Date.now() - Number(localStorage.getItem(KEY) ?? 0) < REST; } catch { return true; } }; // can't remember a "no", so don't ask
 const remember = () => { try { localStorage.setItem(KEY, String(Date.now())); } catch {} };
 
@@ -17,7 +18,7 @@ export function WelcomeOffer({ o }: { o: Offer }) {
   const [used, setUsed] = useState(false);
   const applied = cart.coupon === o.code;
   useEffect(() => {
-    if (applied || seen() || lastOrder.read()) return; // already has it, has said no, or has ordered before
+    if (applied || seen() || lastOrder.read() || /-auth-token/.test(document.cookie)) return; // has it already, said no, ordered before, or has an account
     let t: ReturnType<typeof setTimeout>;
     // Waits its turn if the cart, the menu or the chat is open.
     const show = () => { if (document.querySelector("dialog[open], [role=dialog]") || document.hidden || document.activeElement?.matches("input, textarea")) t = setTimeout(show, 4000); else { box.current?.showModal(); remember(); } };

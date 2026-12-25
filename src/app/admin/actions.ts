@@ -174,8 +174,10 @@ const productSchema = z.object({
   short_description: z.string().trim().max(240, "Keep the short description under 240 characters"), description: z.string().trim().max(8000), ingredients: z.string().trim().max(2000), storage_info: z.string().trim().max(2000), shelf_life: z.string().trim().max(300),
   badge: z.string().trim().max(24), origin: z.string().trim().max(60), club_only: z.boolean(), status: z.enum(["active", "draft", "out_of_stock", "coming_soon"]), is_featured: z.boolean(), sort_order: z.number().int(),
   hsn_code: z.string().trim().regex(/^(\d{4,8})?$/, "An HSN code has 4 to 8 digits"), gst_rate: z.number().min(0).max(100).nullable(), seo_title: z.string().trim().max(120), seo_description: z.string().trim().max(320), video_url: z.string().max(600).nullable(),
+  tagline: z.string().trim().max(40), highlights: z.array(z.string().trim().min(1).max(120)).max(6, "Use up to 6 highlights"), story_image_url: z.string().max(600).nullable(),
+  contents: z.array(z.object({ item_id: z.uuid("Choose a product for each item inside"), size_label: z.string().trim().min(1, "Say what size each item inside is").max(40), quantity: z.number().int().min(1).max(20) })).max(12),
   images: z.array(z.object({ url: z.string().min(1).max(600), alt: z.string().trim().max(200) })).max(5, "Use up to 5 images"),
-  variants: z.array(z.object({ id: z.uuid().nullish(), label: z.string().trim().min(1, "Every size needs a name, such as 500 g").max(40), sku: z.string().trim().min(1, "Every size needs a SKU").max(40), mrp_paise: z.number().int().positive("Enter an MRP for every size"), selling_price_paise: z.number().int().positive("Enter a selling price for every size"),
+  variants: z.array(z.object({ id: z.uuid().nullish(), label: z.string().trim().min(1, "Every size needs a name, such as 500 g").max(40), sku: z.string().trim().min(1, "Every size needs a SKU").max(40), mrp_paise: z.number().int().positive("Enter an MRP for every size").nullable(), selling_price_paise: z.number().int().positive("Enter a selling price for every size").nullable(),
     discount_kind: z.enum(["none", "percent", "fixed"]), discount_value: z.number().int().min(0), weight_grams: z.number().int().positive().nullable(), low_stock_at: z.number().int().min(0), is_active: z.boolean() })).max(20),
 });
 export type ProductInput = z.input<typeof productSchema>;
@@ -186,11 +188,13 @@ export async function saveProduct(input: ProductInput): Promise<{ id?: string; e
   if (!d.success) return { error: d.error.issues[0].message };
   const p = { ...d.data, slug: slugify(d.data.slug || d.data.name) };
   if (!p.slug) return { error: "Add a web address using English letters" };
+  if (p.variants.some((v) => v.is_active && (!v.mrp_paise || !v.selling_price_paise))) return { error: "A size needs its MRP and selling price before it goes on sale" };
+  if (new Set(p.contents.map((c) => c.item_id)).size < p.contents.length) return { error: "List each product inside only once, and use the quantity" };
   if (p.status === "active" && !p.variants.length) return { error: "Add at least one size before publishing" };
-  const before = p.id ? await db.from("products").select("video_url, product_images(url)").eq("id", p.id).single() : null;
+  const before = p.id ? await db.from("products").select("video_url, story_image_url, product_images(url)").eq("id", p.id).single() : null;
   const { data, error } = await db.rpc("admin_save_product", { p });
   if (error) return { error: dbMessage(error) };
-  if (before?.data) await tidyMedia(db, [before.data.video_url, ...before.data.product_images.map((i) => i.url)], [p.video_url, ...p.images.map((i) => i.url)]);
+  if (before?.data) await tidyMedia(db, [before.data.video_url, before.data.story_image_url, ...before.data.product_images.map((i) => i.url)], [p.video_url, p.story_image_url, ...p.images.map((i) => i.url)]);
   await refresh();
   return { id: data };
 }
@@ -201,6 +205,7 @@ async function tidyMedia(db: Db, old: (string | null)[], now: (string | null)[])
     const m = /\/storage\/v1\/object\/public\/(product-images|product-videos)\/(.+)$/.exec(url);
     if (!m) continue;
     const [a, b, c] = await Promise.all([db.from("product_images").select("id", { count: "exact", head: true }).eq("url", url), db.from("products").select("id", { count: "exact", head: true }).eq("video_url", url), db.from("categories").select("id", { count: "exact", head: true }).eq("image_url", url)]);
+    if ((await db.from("products").select("id", { count: "exact", head: true }).eq("story_image_url", url)).count) continue;
     if (!a.count && !b.count && !c.count) await db.storage.from(m[1]).remove([m[2], m[2].replace(/-l\.webp$/, "-s.webp")].map(decodeURIComponent));
   }
 }

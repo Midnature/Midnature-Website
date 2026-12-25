@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { welcomed } from "@/lib/welcomed";
 import type { FormState } from "@/lib/server-utils";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -15,12 +16,13 @@ export function Notice({ state }: { state: FormState }) {
 }
 
 /** A form wired to a server action, with its result shown underneath. */
-export function ActionForm({ action, children, className, resetOnOk, confirm }: { action: Action; children: ReactNode; className?: string; resetOnOk?: boolean; confirm?: string }) {
+export function ActionForm({ action, children, className, resetOnOk, confirm, joins }: { action: Action; children: ReactNode; className?: string; resetOnOk?: boolean; confirm?: string; joins?: boolean }) {
   const [state, run] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state?.ok && resetOnOk) ref.current?.reset();
-  }, [state, resetOnOk]);
+    if (state?.ok && joins) welcomed();
+  }, [state, resetOnOk, joins]);
   return (
     <form
       ref={ref}

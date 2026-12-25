@@ -24,7 +24,12 @@ const card = (p: Product): ProductCard => ({ slug: p.slug, name: p.name, image: 
 const show = (items: Product[]): Card => ({ type: "products", items: items.slice(0, 4).map(card) });
 const inStock = (p: Product) => p.status !== "coming_soon" && p.variants.some((v) => v.available > 0);
 const from = (p: Product) => { const v = p.variants.filter((x) => x.available > 0); return Math.min(...(v.length ? v : p.variants).map((x) => x.price_paise)); };
-const isCombo = (p: Product) => p.category.slug === "combos" || p.name.includes("+");
+const isCombo = (p: Product) => p.category.slug === "combos" || p.name.includes("+") || p.contents.length > 0;
+const isBasket = (p: Product) => p.contents.length > 2;
+/** Null while a place is still being confirmed, so it is never given as an answer. */
+const placeOf = (p: Product) => (p.origin && !/confirm|paired/i.test(p.origin) ? p.origin : null);
+const short = (label: string) => label.split(" (")[0];
+const inside = (p: Product) => p.contents.map((c) => `${c.quantity > 1 ? `${c.quantity} × ` : ""}${c.size_label} ${c.item.name}${c.item.short_description ? `: ${c.item.short_description.toLowerCase()}` : ""}`).join("\n");
 const isGhee = (p: Product) => /ghee/i.test(p.name);
 const isHoney = (p: Product) => /honey/i.test(p.name) && !isCombo(p);
 
@@ -42,7 +47,7 @@ const LINKS = { shop: ["/shop", "Shop everything", "सभी प्रोडक
 /** Buttons that send their text back as the next message. */
 const CHIP = {
   explore: { en: "Show me your products", hi: "प्रोडक्ट दिखाइए", hl: "Products dikhao" }, choose: { en: "Help me choose", hi: "चुनने में मदद करें", hl: "Choose karne mein help karo" }, offers: { en: "Any offers?", hi: "कोई ऑफ़र है?", hl: "Koi offer hai?" }, track: { en: "Track my order", hi: "मेरा ऑर्डर ट्रैक करें", hl: "Mera order track karo" }, human: { en: "Talk to a person", hi: "इंसान से बात करनी है", hl: "Insaan se baat karni hai" }, delivery: { en: "How does delivery work?", hi: "डिलीवरी कैसे होती है?", hl: "Delivery kaise hoti hai?" },
-  compare: { en: "Compare these", hi: "इनमें क्या फर्क है?", hl: "Inme kya farak hai?" }, add: { en: "Add to cart", hi: "कार्ट में डालो", hl: "Cart mein daalo" }, tea: { en: "For tea or coffee", hi: "चाय के लिए", hl: "Chai ke liye" }, milk: { en: "With milk", hi: "दूध के साथ", hl: "Doodh ke saath" }, cook: { en: "For cooking", hi: "खाना बनाने के लिए", hl: "Cooking ke liye" }, bread: { en: "On toast or curd", hi: "ब्रेड या दही पर", hl: "Toast ya dahi par" }, gift: { en: "It's a gift", hi: "गिफ्ट के लिए", hl: "Gift ke liye" },
+  compare: { en: "Compare these", hi: "इनमें क्या फर्क है?", hl: "Inme kya farak hai?" }, compareAll: { en: "Compare all your honeys", hi: "सभी शहद में फर्क बताइए", hl: "Saare honey compare karo" }, combos: { en: "Tell me about your combos and the Big Basket", hi: "कॉम्बो के बारे में बताइए", hl: "Combos ke baare mein batao" }, add: { en: "Add to cart", hi: "कार्ट में डालो", hl: "Cart mein daalo" }, tea: { en: "For tea or coffee", hi: "चाय के लिए", hl: "Chai ke liye" }, milk: { en: "With milk", hi: "दूध के साथ", hl: "Doodh ke saath" }, cook: { en: "For cooking", hi: "खाना बनाने के लिए", hl: "Cooking ke liye" }, bread: { en: "On toast or curd", hi: "ब्रेड या दही पर", hl: "Toast ya dahi par" }, gift: { en: "It's a gift", hi: "गिफ्ट के लिए", hl: "Gift ke liye" },
   light: { en: "Light and floral", hi: "हल्का", hl: "Halka" }, dark: { en: "Dark and rich", hi: "गहरा", hl: "Gehra" },
 } satisfies Record<string, Say>;
 
@@ -65,7 +70,8 @@ export function named(h: Heard, products: Product[]): Product[] {
   const words = new Set(h.words.map((w) => ALIAS[w] ?? w.replace(/'s$/, "")));
   const singles = products.filter((p) => !isCombo(p));
   const names = singles.map((p) => normal(p.name).split(" ").filter((w) => w.length > 2 && !PLAIN.has(w)));
-  const hits = singles.filter((_, i) => names[i].some((w) => names.filter((n) => n.includes(w)).length === 1 && (words.has(w) || (w.length >= 5 && [...words].some((x) => x.length >= 5 && x[0] === w[0] && slips(x, w, 1) <= 1)))));
+  const titled = singles.filter((p) => p.tagline && h.text.includes(normal(p.tagline)));
+  const hits = titled.length ? titled : singles.filter((_, i) => names[i].some((w) => names.filter((n) => n.includes(w)).length === 1 && (words.has(w) || (w.length >= 5 && [...words].some((x) => x.length >= 5 && x[0] === w[0] && slips(x, w, 1) <= 1)))));
   if (!h.ideas.has("combo") && !(hits.length === 2 && /\+|\band\b|और|\baur\b/.test(h.raw) && h.ideas.has("add"))) return hits;
   const pairs = products.filter((p) => isCombo(p) && hits.length && hits.every((x) => normal(p.name).split(/[ +]+/).some((w) => normal(x.name).split(" ").includes(w) && !PLAIN.has(w))));
   return pairs.length ? pairs : hits;
@@ -108,7 +114,7 @@ function recommend(c: Ctx): string {
   const known = m.use || m.taste || m.budget || m.gift || kind === "combo" || has("cheap") || has("premium");
   if (!known && c.guide && !m.asked?.includes("use") && !has("price") && !has("stock")) {
     m.asking = "use"; m.asked = [...(m.asked ?? []), "use"]; chips(c, "tea", "milk", "cook", "bread", "gift");
-    return t({ en: "Happy to help you choose. What will you mostly use it for?", hi: "ज़रूर, चुनने में मदद करते हैं। आप इसे किसलिए लेना चाहते हैं?", hl: "Zaroor, choose karne mein help karte hain. Aap ise kis liye lena chahte hain?" });
+    return t({ en: "I'd love to help you find yours. What will you mostly use it for?", hi: "ज़रूर, चुनने में मदद करते हैं। आप इसे किसलिए लेना चाहते हैं?", hl: "Zaroor, choose karne mein help karte hain. Aap ise kis liye lena chahte hain?" });
   }
   let note = "";
   if (m.budget) {
@@ -119,14 +125,26 @@ function recommend(c: Ctx): string {
   const order = (a: Product, b: Product) => Number(inStock(b)) - Number(inStock(a)) || (has("cheap") ? from(a) - from(b) : has("premium") ? from(b) - from(a) : 0) || fit(b, m) - fit(a, m);
   const picks = pool.sort(order).slice(0, m.gift || has("price") || kind === "combo" ? 3 : 2);
   m.shown = picks.map((p) => p.slug); c.cards.push(show(picks));
-  if (!inStock(picks[0])) note += (note ? "\n" : "") + t({ en: "These are out of stock right now, so they can't be ordered yet.", hi: "ये अभी स्टॉक में नहीं हैं, इसलिए अभी ऑर्डर नहीं हो सकते।", hl: "Yeh abhi out of stock hain, isliye abhi order nahi ho sakte." });
+  const none = inStock(picks[0]) ? "" : t({ en: "It's out of stock right now. Press Notify me on its page, and we'll tell you when it's back.", hi: "यह अभी स्टॉक में नहीं है। इसके पेज पर Notify me दबाएँ, वापस आने पर बता देंगे।", hl: "Yeh abhi out of stock hai. Iske page par Notify me dabaiye, wapas aane par bata denge." });
+  if (note) note += none && `\n${none}`;
   if (note) { chips(c, "explore", "human"); return note; }
   const best = picks[0], why = because(best, m.use ? USES[m.use] : m.taste === "light" ? LIGHT : m.taste === "dark" ? DARK : undefined);
   const lead = !m.use && !m.taste && !m.gift && has("cheap") ? t({ en: `Our lowest price is ${best.name}, at ${rupees(from(best))}.`, hi: `सबसे कम दाम ${best.name} का है, ${rupees(from(best))}।`, hl: `Sabse kam price ${best.name} ka hai, ${rupees(from(best))}.` }) : t({ en: m.gift ? `For a gift, I'd start with ${best.name}.` : `I'd go for ${best.name}.`, hi: m.gift ? `गिफ्ट के लिए ${best.name} अच्छा रहेगा।` : `आपके लिए ${best.name} अच्छा रहेगा।`, hl: m.gift ? `Gift ke liye ${best.name} accha rahega.` : `Aapke liye ${best.name} accha rahega.` });
   let ask = "";
-  if (c.guide && m.use && !m.taste && !m.gift && !m.asked?.includes("taste") && kind === "honey") { m.asking = "taste"; m.asked = [...(m.asked ?? []), "taste"]; chips(c, "light", "dark", "add"); ask = t({ en: "Do you like a light, floral taste or a darker, richer one?", hi: "आपको हल्का स्वाद पसंद है या गहरा?", hl: "Aapko halka taste pasand hai ya gehra?" }); }
-  else chips(c, "add", ...(picks.length > 1 ? (["compare"] as const) : []), "offers");
-  return [lead, why, ask].filter(Boolean).join(" ");
+  if (c.guide && m.use && !m.taste && !m.gift && !m.asked?.includes("taste") && kind === "honey") { m.asking = "taste"; m.asked = [...(m.asked ?? []), "taste"]; chips(c, "light", "dark", ...(none ? [] : (["add"] as const))); ask = t({ en: "Do you like a light, floral taste or a darker, richer one?", hi: "आपको हल्का स्वाद पसंद है या गहरा?", hl: "Aapko halka taste pasand hai ya gehra?" }); }
+  else chips(c, ...(none ? [] : (["add"] as const)), ...(picks.length > 1 ? (["compare"] as const) : []), "offers");
+  return [[lead, why].filter(Boolean).join(" "), none, ask].filter(Boolean).join("\n\n");
+}
+
+/** The pairs and the basket, with what is inside and whether each can be bought yet. */
+function packs(c: Ctx): string | null {
+  const { t, m } = c, all = c.products.filter((p) => isCombo(p) && p.contents.length);
+  if (!all.length) return null;
+  const pairs = all.filter((p) => !isBasket(p)), basket = all.find(isBasket);
+  m.shown = all.slice(0, 4).map((p) => p.slug); c.cards.push(show([...(basket ? [basket] : []), ...pairs])); chips(c, "choose", "compareAll");
+  const line = (p: Product) => `${p.name}${p.status === "coming_soon" ? t({ en: ", coming soon", hi: ", जल्द आ रहा है", hl: ", jaldi aa raha hai" }) : p.variants[0] ? `, ${rupees(from(p))}${inStock(p) ? "" : t({ en: ", out of stock", hi: ", स्टॉक में नहीं", hl: ", out of stock" })}` : ""}`;
+  return [pairs.length ? `${t({ en: `Each combo is two ${pairs[0].contents[0].size_label} jars of different honeys, so you can taste them side by side:`, hi: `हर कॉम्बो में दो अलग शहद के ${pairs[0].contents[0].size_label} के जार होते हैं:`, hl: `Har combo mein do alag honey ke ${pairs[0].contents[0].size_label} jars hote hain:` })}\n${pairs.map(line).join("\n")}` : "",
+    basket ? `${line(basket)}\n${t({ en: `It holds ${basket.contents.length} honeys, ${basket.contents[0].size_label} of each:`, hi: `इसमें ${basket.contents.length} शहद हैं, हर एक ${basket.contents[0].size_label}:`, hl: `Isme ${basket.contents.length} honey hain, har ek ${basket.contents[0].size_label}:` })} ${basket.contents.map((x) => x.item.name).join(", ")}.` : ""].filter(Boolean).join("\n\n");
 }
 
 function addToCart(c: Ctx, p: Product): string {
@@ -148,18 +166,21 @@ function addToCart(c: Ctx, p: Product): string {
 
 const sizeLine = (v: Variant, t: Ctx["t"]) => `${v.label}: ${rupees(v.price_paise)}${v.mrp_paise > v.price_paise ? ` (MRP ${rupees(v.mrp_paise)})` : ""}${v.available < 1 ? t({ en: ", out of stock", hi: ", स्टॉक में नहीं", hl: ", out of stock" }) : v.available <= 5 ? t({ en: `, only ${v.available} left`, hi: `, सिर्फ़ ${v.available} बचे हैं`, hl: `, sirf ${v.available} bache hain` }) : ""}`;
 
+const coming = (p: Product, t: Ctx["t"]) => (p.coming_sizes.length ? `\n${t({ en: "Coming soon, price not set yet", hi: "जल्द आ रहे हैं, दाम अभी तय नहीं", hl: "Jaldi aa rahe hain, price abhi tay nahi" })}: ${p.coming_sizes.map(short).join(", ")}` : "");
+
 function productInfo(c: Ctx, p: Product): string {
   const { h, m, t } = c, has = (i: string) => h.ideas.has(i), out: string[] = [];
   const missing = (what: Say) => { c.meta.gap = `${p.name}: ${h.raw.slice(0, 200)}`; return t({ en: `I don't have ${what.en} for ${p.name}.`, hi: `${p.name} के लिए ${what.hi} हमारे पास लिखी नहीं है।`, hl: `${p.name} ke liye ${what.hl} mere paas nahi hai.` }); };
   m.shown = [p.slug];
-  if (p.status === "coming_soon") { c.cards.push(show([p])); return `${t({ en: `${p.name} is coming soon and isn't on sale yet.`, hi: `${p.name} जल्द आ रहा है, अभी बिक्री में नहीं है।`, hl: `${p.name} jaldi aa raha hai, abhi sale par nahi hai.` })} ${p.short_description ?? ""}`.trim(); }
+  if (p.status === "coming_soon") { c.cards.push(show([p])); return `${t({ en: `${p.name} is coming soon and isn't on sale yet.`, hi: `${p.name} जल्द आ रहा है, अभी बिक्री में नहीं है।`, hl: `${p.name} jaldi aa raha hai, abhi sale par nahi hai.` })} ${p.short_description ?? ""}${p.contents.length ? `\n\n${t({ en: "Inside", hi: "इसमें", hl: "Isme" })}:\n${inside(p)}` : ""}`.trim(); }
   if (has("ingredients")) out.push(p.ingredients ? `${t({ en: "Ingredients", hi: "सामग्री", hl: "Ingredients" })}: ${p.ingredients}` : missing({ en: "an ingredient list", hi: "सामग्री की जानकारी", hl: "ingredients ki jankari" }));
   if (has("storage") || has("crystal")) out.push(p.storage_info ?? missing({ en: "storage details", hi: "रखने की जानकारी", hl: "storage ki jankari" }));
   if (has("shelf")) out.push(p.shelf_life ? `${t({ en: "Shelf life", hi: "शेल्फ लाइफ", hl: "Shelf life" })}: ${p.shelf_life}` : missing({ en: "a shelf life", hi: "शेल्फ लाइफ की जानकारी", hl: "shelf life ki jankari" }));
-  if (has("origin")) out.push(p.origin ? t({ en: `${p.name} comes from: ${p.origin}.`, hi: `${p.name} यहाँ से आता है: ${p.origin}।`, hl: `${p.name} yahan se aata hai: ${p.origin}.` }) : missing({ en: "the origin", hi: "मूल स्थान की जानकारी", hl: "origin ki jankari" }));
+  if (has("origin")) out.push(placeOf(p) ? t({ en: `${p.name} comes from: ${p.origin}.`, hi: `${p.name} यहाँ से आता है: ${p.origin}।`, hl: `${p.name} yahan se aata hai: ${p.origin}.` }) : p.origin && !isCombo(p) ? t({ en: `We're still confirming exactly where ${p.name} is collected, so I won't guess. It will be on its page once we're sure.`, hi: `${p.name} ठीक कहाँ से आता है, इसकी पुष्टि अभी हो रही है, इसलिए अंदाज़ा नहीं लगाएँगे।`, hl: `${p.name} exactly kahan se aata hai, yeh abhi confirm ho raha hai, isliye guess nahi karungi.` }) : missing({ en: "the origin", hi: "मूल स्थान की जानकारी", hl: "origin ki jankari" }));
   if (has("purity")) out.push(purity(c));
   const other = h.size && !p.variants.some((v) => normal(v.label).split(/[ +]+/).includes(h.size!));
-  if (has("price") || has("stock") || has("size") || h.size) out.push((other ? t({ en: `We don't have a ${h.size} size. What we have:`, hi: `${h.size} का साइज़ नहीं है। ये उपलब्ध हैं:`, hl: `${h.size} ka size nahi hai. Yeh available hain:` }) + "\n" : "") + p.variants.map((v) => sizeLine(v, t)).join("\n"));
+  if (has("price") || has("stock") || has("size") || h.size) out.push((other ? t({ en: `We don't have a ${h.size} size. What we have:`, hi: `${h.size} का साइज़ नहीं है। ये उपलब्ध हैं:`, hl: `${h.size} ka size nahi hai. Yeh available hain:` }) + "\n" : "") + p.variants.map((v) => sizeLine(v, t)).join("\n") + coming(p, t));
+  if (!out.length && p.contents.length) out.push(`${p.short_description ?? p.name}\n\n${t({ en: "Inside", hi: "इसमें", hl: "Isme" })}:\n${inside(p)}`);
   if (!out.length) out.push(`${about(p).split(/\n+/)[0].replace(/\.\. /, ". ").slice(0, 380)}`);
   c.cards.push(show([p]));
   if (!c.meta.gap && inStock(p)) chips(c, "add", "offers"); else if (c.meta.gap) chips(c, "human");
@@ -167,9 +188,9 @@ function productInfo(c: Ctx, p: Product): string {
 }
 
 function compare(c: Ctx, items: Product[]): string {
-  const { t, m } = c, two = items.slice(0, 3);
-  m.shown = two.map((p) => p.slug); c.cards.push(show(two)); chips(c, "add", "human");
-  return t({ en: "Side by side:", hi: "दोनों साथ में:", hl: "Saath mein dekhiye:" }) + "\n\n" + two.map((p) => [p.name, p.short_description, p.origin && t({ en: `From ${p.origin}`, hi: `${p.origin} से`, hl: `${p.origin} se` }), p.status === "coming_soon" ? t({ en: "Coming soon", hi: "जल्द आ रहा है", hl: "Jaldi aa raha hai" }) : p.variants.map((v) => sizeLine(v, t)).join("; ")].filter(Boolean).join("\n")).join("\n\n");
+  const { t, m } = c, two = items.slice(0, 4);
+  m.shown = two.map((p) => p.slug); c.cards.push(show(two)); chips(c, "choose", "combos");
+  return t({ en: two.length > 2 ? `All ${two.length}, side by side:` : "Side by side:", hi: "दोनों साथ में:", hl: "Saath mein dekhiye:" }) + "\n\n" + two.map((p) => [p.tagline ? `${p.name} (${p.tagline})` : p.name, p.short_description, because(p, /good with|best|try it/i) !== `${p.short_description}.` && because(p, /good with|best|try it/i), placeOf(p) && t({ en: `From ${p.origin}`, hi: `${p.origin} से`, hl: `${p.origin} se` }), p.status === "coming_soon" ? t({ en: "Coming soon", hi: "जल्द आ रहा है", hl: "Jaldi aa raha hai" }) : p.variants.map((v) => sizeLine(v, t)).join("; ")].filter(Boolean).join("\n")).join("\n\n");
 }
 
 const purity = (c: Ctx) => { link(c, "lab"); return c.t({ en: "The test reports we have are published on our lab reports page, by batch. If the one you want isn't there, our team can tell you.", hi: "हमारे पास जो टेस्ट रिपोर्ट हैं, वे बैच के हिसाब से लैब रिपोर्ट पेज पर हैं। न मिले तो हमारी टीम बता सकती है।", hl: "Jo test reports hain, woh batch ke hisaab se lab reports page par hain. Na mile to hamari team bata sakti hai." }); };
@@ -247,6 +268,8 @@ function approved(c: Ctx, need: number): string | null {
   return best.score >= need ? best.text : null;
 }
 
+/** Always plain about being a program, whichever way it is asked. */
+function whoAmI(c: Ctx): string { chips(c, "explore", "choose", "track", "human"); return c.t({ en: "I'm MIHI, MIDNATURE's automated shopping assistant, not a person. I can help you choose, compare honeys, check offers, track an order, or pass you to our team.", hi: "मैं MIHI हूँ, MIDNATURE का ऑटोमैटिक शॉपिंग असिस्टेंट, इंसान नहीं। चुनने, ऑफ़र, ऑर्डर ट्रैक करने या टीम तक पहुँचाने में मदद मिलेगी।", hl: "Main MIHI hoon, MIDNATURE ki automatic shopping assistant, insaan nahi. Choose karne, offers, order track karne ya team tak pahunchane mein help milegi." }); }
 /** Works out one reply. The order of the checks matters: safety and people first, selling last. */
 async function decide(c: Ctx): Promise<string> {
   const { h, m, t, products } = c, has = (i: string) => h.ideas.has(i), any = (...i: string[]) => i.some(has);
@@ -254,6 +277,7 @@ async function decide(c: Ctx): Promise<string> {
 
   if (h.digits6 && !has("price") && !has("delivery")) { chips(c, "track", "delivery"); return t({ en: "If that's a code we emailed you, enter it in the form, not here. If it's your PIN code: yes, we deliver within India, and checkout confirms your address.", hi: "अगर यह हमारा भेजा हुआ कोड है, तो उसे फ़ॉर्म में भरें, यहाँ नहीं। अगर पिन कोड है: हम भारत में डिलीवरी करते हैं।", hl: "Agar yeh hamara bheja hua code hai, to use form mein bhariye, yahan nahi. Agar PIN code hai: hum India mein deliver karte hain." }); }
   if (has("secret")) return t({ en: "Please don't share passwords, card details, UPI PINs or codes in this chat. We never ask for them here. An order code goes in the form only.", hi: "कृपया पासवर्ड, कार्ड, UPI पिन या OTP यहाँ न लिखें। हम यह कभी नहीं माँगते। ऑर्डर का कोड सिर्फ़ फ़ॉर्म में भरें।", hl: "Please password, card, UPI PIN ya OTP yahan mat likhiye. Hum yeh kabhi nahi maangte. Order ka code sirf form mein bhariye." });
+  if (/\b(are|r) (you|u)\b.*\b(real|human|person|bot|robot|ai|machine)\b|(aap|tum) (insaan|bot|robot|real)|(आप|तुम) (इंसान|रोबोट|बॉट)/.test(h.text)) return whoAmI(c);
   if (has("human")) return person(c, "", { en: "Of course. Leave your details and our team will read this chat and reply.", hi: "ज़रूर। अपनी जानकारी दें, हमारी टीम यह चैट पढ़कर जवाब देगी।", hl: "Zaroor. Apni details dijiye, hamari team yeh chat padhkar jawab degi." });
   if (has("baby") && !(has("gift") && !has("honey"))) { chips(c, "choose", "human"); return t({ en: "Honey must never be given to babies under 12 months, not even a little. For an older child, please ask their doctor if you're unsure.", hi: "12 महीने से छोटे बच्चे को शहद बिल्कुल न दें, थोड़ा सा भी नहीं। बड़े बच्चे के लिए संदेह हो तो डॉक्टर से पूछें।", hl: "12 mahine se chhote bacche ko honey bilkul mat dijiye, thoda sa bhi nahi. Bade bacche ke liye doubt ho to doctor se poochhiye." }); }
   if (has("health")) { chips(c, "choose", "explore"); return t({ en: "I can't give health advice or say that honey or ghee treats anything. They're foods, so please ask your doctor. I can help you choose by taste or use.", hi: "हम सेहत की सलाह नहीं दे सकते, न यह कह सकते हैं कि शहद या घी किसी बीमारी का इलाज है। कृपया डॉक्टर से पूछें। स्वाद या उपयोग के हिसाब से चुनने में मदद कर सकते हैं।", hl: "Hum health advice nahi de sakte, na yeh keh sakte hain ki honey ya ghee kisi bimari ka ilaaj hai. Please doctor se poochhiye. Taste ya use ke hisaab se choose karne mein help kar sakte hain." }); }
@@ -276,7 +300,9 @@ async function decide(c: Ctx): Promise<string> {
   if (asking === "size" && last[0] && onlySize && !spec.length) return addToCart(c, last[0]);
   if (/first|1st|pehla|पहला/.test(h.text) && last[0] && any("add", "want")) return addToCart(c, last[0]);
   if (/second|2nd|doosra|dusra|दूसरा/.test(h.text) && last[1] && any("add", "want", "yes")) return addToCart(c, last[1]);
-  if (has("compare") || (spec.length > 1 && !has("add"))) { const items = spec.length > 1 ? spec : last.length > 1 ? last : products.filter((p) => isHoney(p)).slice(0, 2); if (items.length > 1) return compare(c, items); }
+  if (/basket|टोकरी/.test(h.text) && !any("combo", "compare", "add", "want") && !/\bmy\b|\bmere\b|\bmeri\b/.test(h.text)) { const b = products.find(isBasket); if (b) return productInfo(c, b); }
+  if (has("combo") && !spec.length && !has("compare") && !has("gift") && !h.budget && !any("cheap", "premium", "add")) { const p = packs(c); if (p) return p; }
+  if (has("compare") || (spec.length > 1 && !has("add"))) { const items = spec.length > 1 ? spec : last.length > 1 && !/\ball\b|every|saare|sabhi|सभी|सब/.test(h.text) ? last : products.filter((p) => isHoney(p)).slice(0, 4); if (items.length > 1) return compare(c, items); }
   if (has("checkout") || (has("cart") && !has("add"))) {
     if (!c.cart.items.length) { chips(c, "explore", "choose"); return t({ en: "To order: pick a product, press Add to cart, then Check out and enter your address. Your cart is empty just now.", hi: "ऑर्डर के लिए: प्रोडक्ट चुनें, कार्ट में डालें, फिर चेकआउट पर पता भरें। अभी कार्ट खाली है।", hl: "Order ke liye: product chuniye, cart mein daaliye, phir checkout par address bhariye. Abhi cart khaali hai." }); }
     const q = await quote(c.cart.items, c.cart.coupon, { user: c.s.user_id ?? undefined }); link(c, "cart", "checkout");
@@ -291,9 +317,9 @@ async function decide(c: Ctx): Promise<string> {
 
   const facts = await policies(c);
   if (facts.length) return facts.slice(0, 2).join("\n\n");
-  if (has("origin")) { const p = products.filter((x) => x.origin && isHoney(x)); if (p.length) { chips(c, "choose", "explore"); return t({ en: "Where each honey comes from:", hi: "हर शहद कहाँ से आता है:", hl: "Har honey kahan se aata hai:" }) + "\n" + p.slice(0, 8).map((x) => `${x.name}: ${x.origin}`).join("\n"); } }
+  if (has("origin")) { const p = products.filter((x) => placeOf(x) && isHoney(x)); if (p.length) { chips(c, "choose", "explore"); return t({ en: "Where each honey comes from:", hi: "हर शहद कहाँ से आता है:", hl: "Har honey kahan se aata hai:" }) + "\n" + p.slice(0, 8).map((x) => `${x.name}: ${x.origin}`).join("\n") + (products.some((x) => isHoney(x) && !placeOf(x)) ? t({ en: "\nWe're still confirming the exact region for the others.", hi: "\nबाकी की जगह की पुष्टि हो रही है।", hl: "\nBaaki ka region confirm ho raha hai." }) : ""); } }
   if (has("ingredients")) { chips(c, "explore", "human"); return t({ en: "It depends on the product. Tell me which one, and I'll show what's listed.", hi: "यह प्रोडक्ट पर निर्भर है। नाम बताएँ, जो लिखा है वह दिखा देंगे।", hl: "Yeh product par depend karta hai. Naam bataiye, jo likha hai woh dikha denge." }); }
-  if (has("bot")) { chips(c, "explore", "choose", "track", "human"); return t({ en: "I'm MIDNATURE's automated shopping assistant, not a person. I can help you choose, check offers, track an order, or pass you to our team.", hi: "यह MIDNATURE का ऑटोमैटिक शॉपिंग असिस्टेंट है, इंसान नहीं। चुनने, ऑफ़र, ऑर्डर ट्रैक करने या टीम तक पहुँचाने में मदद मिलेगी।", hl: "Yeh MIDNATURE ka automatic shopping assistant hai, insaan nahi. Choose karne, offers, order track karne ya team tak pahunchane mein help milegi." }); }
+  if (has("bot")) return whoAmI(c);
   if (has("pantry") && !has("honey")) { const p = products.filter((x) => !isHoney(x) && !isCombo(x) && !isGhee(x)); if (p.length) { c.cards.push(show(p)); return p.some(inStock) ? t({ en: "Here's what we have.", hi: "यह देखिए।", hl: "Yeh dekhiye." }) : t({ en: "These are coming soon. They aren't on sale yet.", hi: "ये जल्द आ रहे हैं, अभी बिक्री में नहीं हैं।", hl: "Yeh jaldi aa rahe hain, abhi sale par nahi hain." }); } }
   if (has("explore") && !use && !taste && !h.budget && !any("honey", "ghee", "combo", "choose", "gift")) {
     const cats = await getCategories(), p = [...products].sort((a, b) => Number(inStock(b)) - Number(inStock(a)) || Number(b.is_featured) - Number(a.is_featured)).slice(0, 4);
@@ -309,7 +335,7 @@ async function decide(c: Ctx): Promise<string> {
   if (has("yes") && !has("greet") && last[0]) return addToCart(c, last[0]);
   if (!h.words.length || (has("yes") && !has("greet") && h.words.length <= 2)) { chips(c, "explore", "choose", "offers", "track"); return t({ en: "Great. What would you like to do next?", hi: "ठीक है। अब क्या मदद करें?", hl: "Theek hai. Ab kya help karein?" }); }
   if (has("thanks") || has("bye")) return t({ en: "You're welcome. I'm here if you need anything else.", hi: "आपका स्वागत है। और कुछ चाहिए तो बताइए।", hl: "Aapka swagat hai. Aur kuch chahiye to bataiye." });
-  if (has("greet")) { chips(c, "explore", "choose", "offers", "track"); return t({ en: "Hello! What can I help you with?", hi: "नमस्ते! क्या मदद करें?", hl: "Namaste! Kya help karein?" }); }
+  if (has("greet")) { chips(c, "explore", "choose", "offers", "track"); return t({ en: "Hello! I'm MIHI. What can I help you find?", hi: "नमस्ते! मैं MIHI हूँ। क्या मदद करें?", hl: "Namaste! Main MIHI hoon. Kya help karein?" }); }
   if (has("no")) { chips(c, "explore", "track", "human"); return t({ en: "No problem. Anything else I can help with?", hi: "कोई बात नहीं। और कुछ मदद चाहिए?", hl: "Koi baat nahi. Aur kuch help chahiye?" }); }
   if (has("order")) { chips(c, "explore", "track", "human"); return t({ en: "Would you like to place a new order, or check one you've made?", hi: "नया ऑर्डर करना है या पुराने की जानकारी चाहिए?", hl: "Naya order karna hai ya purane ki jankari chahiye?" }); }
 

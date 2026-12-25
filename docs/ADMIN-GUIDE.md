@@ -19,6 +19,18 @@
 
 If a refund says Razorpay gave no clear answer, press **Check with Razorpay** before trying again.
 
+## Honeys, sizes, combos and the basket
+
+Open **Products**, choose one, and you can change all of this yourself:
+
+- **Story title:** the name above the product's name, such as Mangrove Gold.
+- **Highlights:** up to six short lines. Only write what you can show is true.
+- **Story picture:** the wide picture lower on the product's page. Leave it empty and that section isn't shown.
+- **What's inside:** the jars in a combo or basket, with their size and number.
+- **Sizes:** a size with no price shows as "coming soon". Enter the MRP and selling price, tick **On sale**, and save. The database refuses to put a size on sale without a price.
+
+A combo has its own stock, separate from the single jars. If you pack ten combos, take those jars off the single-jar stock with **Adjust stock**.
+
 ## Stock
 
 - **Stock arrived:** new purchases, with cost per unit. The average cost updates itself.
@@ -48,6 +60,8 @@ The GST report is for your accountant. This site doesn't file returns.
 Orders are placed automatically each night when they're due. For a members' discount, make a coupon and tick **Harvest Club members only**.
 
 ## Chat support
+
+The assistant is called MIHI. She answers from your products, prices, stock, offers and saved answers, using fixed rules in our own code. No outside AI service is used, so there is nothing to pay and no key to protect.
 
 - **Conversations** lists every chat. "Needs a person" comes first, and the menu shows how many are waiting.
 - **Replying takes the chat over:** the assistant stays quiet until you press **Hand back to the assistant**. If the customer has left, your reply is emailed.

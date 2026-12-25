@@ -9,7 +9,7 @@ const IDEAS: Record<string, string> = {
   no: "no nope nah nahi nahin नहीं not_really no_thanks",
   honey: "honey honeys shahad shehad shahed sehad madhu शहद मधु",
   ghee: "ghee ghi घी",
-  combo: "combo combos pair pairs bundle bundles कॉम्बो",
+  combo: "combo combos combination combinations pair pairs bundle bundles कॉम्बो",
   pantry: "oil mustard jaggery gud गुड़ spices spice masala मसाले तेल",
   want: "buy purchase want need get looking chahiye chaiye चाहिए lena leni kharidna kharidni खरीदना लेना order_some mangwana मंगवाना",
   explore: "products product items catalogue catalog collection range everything dikhao dikhaiye dikha दिखाओ दिखाइए show browse explore what_do_you_sell what_do_you_have kya_kya क्या_क्या varieties types",
@@ -53,7 +53,7 @@ const IDEAS: Record<string, string> = {
   invoice: "invoice bill gst बिल receipt",
   tea: "tea chai चाय coffee कॉफी", milk: "milk doodh dudh दूध", cook: "cook cooking khana खाना baking bake marinade dessert desserts salad kitchen", bread: "toast bread roti paratha breakfast nashta नाश्ता spread curd dahi दही yogurt pancakes", daily: "daily everyday regular roz rozana रोज़ रोज family general",
   light: "light mild halka halki हल्का हल्की floral delicate subtle pale", dark: "dark strong bold intense gehra गहरा rich thick gadha caramel herbal robust deep",
-  bot: "bot robot chatbot are_you_human are_you_real who_are_you kaun_ho कौन_हो an_ai are_you_ai",
+  bot: "bot robot chatbot mihi are_you_human are_you_real who_are_you kaun_ho कौन_हो an_ai are_you_ai",
   secret: "otp password cvv pin_number upi_pin पासवर्ड ओटीपी",
   angry: "worst terrible useless fraud cheated scam angry pathetic bakwas धोखा ठगी complaint complain शिकायत shikayat",
 };

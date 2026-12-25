@@ -403,4 +403,21 @@ select pg_temp.act(null);
 select pg_temp.ok(public.welcome_offer() is null, 'gone the moment the coupon is off');
 select pg_temp.server();
 
+-- ---- the collection
+insert into public.product_variants (product_id, label, sku, weight_grams, is_active, sort_order) values ('20000000-0000-0000-0000-000000000001', '150 g', 'T-NOPRICE', 150, false, 9);
+select pg_temp.ok((select coming_sizes = array['150 g'] from public.products where id = '20000000-0000-0000-0000-000000000001'), 'a size without a price is announced as coming');
+select pg_temp.fails($q$update public.product_variants set is_active = true where sku = 'T-NOPRICE'$q$, 'a size without a price is put on sale', 'on_sale_needs_price');
+select pg_temp.fails($q$update public.product_variants set selling_price_paise = 100 where sku = 'T-NOPRICE'$q$, 'half a price', 'both_prices_or_none');
+select pg_temp.ok((select public.quote_cart(jsonb_build_array(jsonb_build_object('variant_id', id, 'quantity', 1)), null, null, null, null, null) -> 'problems' <> '[]' from public.product_variants where sku = 'T-NOPRICE'), 'it cannot be bought from a made-up cart');
+select pg_temp.act(null);
+select pg_temp.ok((select count(*) = 0 from public.product_variants where sku = 'T-NOPRICE'), 'visitors cannot read it');
+select pg_temp.fails($q$insert into public.product_contents (product_id, item_id, size_label) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '1')$q$, 'a visitor changes what a pack holds', 'denied');
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$insert into public.product_contents (product_id, item_id, size_label) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '1')$q$, 'a customer does', 'row-level');
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+update public.product_variants set mrp_paise = 20000, selling_price_paise = 19900, is_active = true where sku = 'T-NOPRICE';
+select pg_temp.ok((select coming_sizes = '{}' from public.products where id = '20000000-0000-0000-0000-000000000001'), 'once priced and on sale it is no longer coming');
+insert into public.product_contents (product_id, item_id, size_label) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '250 g');
+select pg_temp.server();
+
 rollback;

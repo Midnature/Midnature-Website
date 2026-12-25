@@ -8,18 +8,23 @@ import { serviceClient } from "@/lib/supabase/service";
 export type Variant = { id: string; label: string; sku: string; price_paise: number; mrp_paise: number; available: number; weight_grams: number | null; sort_order: number };
 export type Product = {
   id: string; slug: string; name: string; brand: string; short_description: string | null; description: string | null; ingredients: string | null; storage_info: string | null; shelf_life: string | null;
-  badge: string | null; origin: string | null; status: "active" | "out_of_stock" | "coming_soon"; video_url: string | null; is_featured: boolean; seo_title: string | null; seo_description: string | null; updated_at: string;
+  badge: string | null; origin: string | null; status: "active" | "out_of_stock" | "coming_soon"; video_url: string | null; is_featured: boolean; sort_order: number; seo_title: string | null; seo_description: string | null; updated_at: string;
   category: { id: string; slug: string; name: string; parent_id: string | null };
   images: { url: string; alt: string; sort_order: number }[]; variants: Variant[];
+  tagline: string | null; highlights: string[]; story_image_url: string | null; coming_sizes: string[]; contents: Inside[];
 };
+/** One honey inside a combo or basket. */
+export type Inside = { quantity: number; size_label: string; sort_order: number; item: { slug: string; name: string; tagline: string | null; short_description: string | null } };
 export type Category = { id: string; parent_id: string | null; slug: string; name: string; description: string | null; image_url: string | null };
 
-const SELECT = `id, slug, name, brand, short_description, description, ingredients, storage_info, shelf_life, badge, origin, status, video_url, is_featured, seo_title, seo_description, updated_at,
+const SELECT = `id, slug, name, brand, short_description, description, ingredients, storage_info, shelf_life, badge, origin, status, video_url, is_featured, sort_order, seo_title, seo_description, updated_at, tagline, highlights, story_image_url, coming_sizes,
+  contents:product_contents!product_contents_product_id_fkey(quantity, size_label, sort_order, item:products!product_contents_item_id_fkey(slug, name, tagline, short_description)),
   category:categories!inner(id, slug, name, parent_id), images:product_images(url, alt, sort_order), variants:product_variants(id, label, sku, price_paise, mrp_paise, available, weight_grams, sort_order)`;
 
 const tidy = (p: Product) => {
   p.images.sort((a, b) => a.sort_order - b.sort_order);
   p.variants.sort((a, b) => a.sort_order - b.sort_order);
+  p.contents = p.contents.filter((c) => c.item).sort((a, b) => a.sort_order - b.sort_order);
   if (p.status === "out_of_stock") p.variants.forEach((v) => (v.available = 0));
   return p;
 };

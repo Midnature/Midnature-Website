@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { ArrowRight, Camera, Check, Clock, Droplets, FileCheck2, FlaskConical, Leaf, PackageSearch, ReceiptText, ShieldCheck, Sparkles, Sprout, Wallet } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
-import { Clouds, Comb, Farm, FlyingBee, Hexes, Mandala, Sprig } from "@/components/decor";
+import { Clouds, Comb, FlyingBee, Hexes, Mandala } from "@/components/decor";
+import { Drawing } from "@/components/drawing";
 import { FilterGrid } from "@/components/filter-grid";
 import { Hero } from "@/components/hero";
 import { Head } from "@/components/page";
 import { ProductCard } from "@/components/product-card";
+import { AskMihi } from "@/components/ask-mihi";
 import { LastOrder } from "@/components/last-order";
 import { Rail } from "@/components/rail";
 import { ReviewCard } from "@/components/review-card";
@@ -15,7 +17,7 @@ import { WelcomeOffer } from "@/components/welcome-offer";
 import { RecipeCard } from "@/components/recipe-card";
 import { Reveal } from "@/components/reveal";
 import { NotifyMe } from "@/components/small-forms";
-import { getAllReviews, getCategories, getLabReports, getPlans, getProducts, getRecipes, getStore, getUgcVideos, getWelcomeOffer } from "@/lib/catalog";
+import { getAllReviews, getCategories, getChatIntro, getLabReports, getPlans, getProducts, getRecipes, getStore, getUgcVideos, getWelcomeOffer } from "@/lib/catalog";
 import { siteUrl } from "@/lib/env";
 import { date, rupees } from "@/lib/format";
 
@@ -40,13 +42,14 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const [{ settings }, categories, products, plans, recipes, reports, reviews, videos, offer] = await Promise.all([getStore(), getCategories(), getProducts(), getPlans(), getRecipes(), getLabReports(), getAllReviews(), getUgcVideos(), getWelcomeOffer()]);
+  const [{ settings }, categories, products, plans, recipes, reports, reviews, videos, offer, chat] = await Promise.all([getStore(), getCategories(), getProducts(), getPlans(), getRecipes(), getLabReports(), getAllReviews(), getUgcVideos(), getWelcomeOffer(), getChatIntro()]);
   const inTree = (slug: string) => {
     const c = categories.find((x) => x.slug === slug);
     return c ? products.filter((p) => p.category.id === c.id || p.category.parent_id === c.id) : [];
   };
   const honey = inTree("honey").slice(0, 8);
   const combos = inTree("combos");
+  const story = honey.find((p) => p.story_image_url && p.tagline);
   const pantry = inTree("ghee").slice(0, 6);
   const honeyId = categories.find((c) => c.slug === "honey")?.id;
   const circles = categories.filter((c) => c.image_url).slice(0, 6);
@@ -86,10 +89,10 @@ export default async function Home() {
       </section>
 
       <section className="relative overflow-hidden py-11 sm:py-16 lg:py-24">
-        <Sprig className="-top-2 left-4 w-52 text-brand/10" /><Clouds className="top-10 right-10 hidden w-64 text-brand/10 lg:block" />
+        <Drawing name="lotus" className="inset-x-0 bottom-0 h-28 w-full opacity-[0.16] sm:h-52 lg:h-72" />
         <div className="wrap relative">
           <FilterGrid products={honey} ratings={reviews.ratings} filters={categories.filter((c) => c.parent_id === honeyId)} empty="Our first jars are on their way."
-            head={<Head kicker="Shop our harvest" title="Pure Raw Honey Collection" text="Cold-extracted, unheated, single-origin honeys straight from Indian forests and valleys." />} />
+            head={<Head kicker="Shop our harvest" title="The Honey Collection" text="Four honeys, each with a character of its own, from pale and floral to dark and rich." />} />
           <p className="mt-7 text-center sm:mt-10"><Link href="/shop" className="pill-line">See everything we make<ArrowRight aria-hidden size={17} className="text-gold" /></Link></p>
         </div>
       </section>
@@ -98,18 +101,17 @@ export default async function Home() {
         <section className="relative overflow-hidden bg-white py-11 sm:py-16 lg:py-24">
           <Hexes className="top-4 right-6 hidden w-40 lg:block" />
           <div className="wrap relative">
-            <Rail label="combos" head={<Head kicker="Pairs that cost less" title="Our Honey Combos" text="Two honeys chosen to sit beside each other. Taste the difference a place makes." />}>
+            <Rail label="combos" head={<Head kicker="Better together" title="Honey Combos & The Big Basket" text="Two honeys side by side, or all four in one basket." />}>
               {combos.map((p) => <li key={p.id} className="w-[62vw] shrink-0 sm:w-[23rem]"><ProductCard product={p} rating={reviews.ratings[p.id]} /></li>)}
             </Rail>
           </div>
-          <Farm className="-bottom-1 left-0 w-[30rem] text-brand/25 max-lg:hidden" /><div className="hidden h-14 lg:block" />
         </section>
       )}
 
       {pantry.length > 0 && (
         <section className="relative overflow-hidden py-11 sm:py-16 lg:py-24">
-          <Clouds className="top-8 right-12 hidden w-64 text-brand/10 lg:block" />
-          <div className="wrap relative">
+          <Drawing name="village" className="inset-x-0 bottom-0 h-28 w-full opacity-[0.16] sm:h-56 lg:h-80" />
+          <div className="wrap relative pb-20 sm:pb-40 lg:pb-56">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
               <Head kicker={pantry.every((p) => p.status === "coming_soon") ? "Launching soon" : "From the kitchen"} title="Ghee & Pantry" text="Traditional kitchen essentials, made with the same care as our honey." />
               {pantry.every((p) => p.status === "coming_soon") && <span className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-gold-wash px-5 py-2 text-sm font-bold"><Clock aria-hidden size={17} />Coming soon</span>}
@@ -149,6 +151,28 @@ export default async function Home() {
                 );
               })}
             </ul>
+          </div>
+        </section>
+      )}
+
+      {story && (
+        <section aria-labelledby="collection-story" className="bg-white py-11 sm:py-16 lg:py-24">
+          <div className="wrap grid items-center gap-8 md:grid-cols-2 lg:gap-20">
+            <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl bg-sand"><Image src={story.story_image_url!} alt="" fill sizes="(min-width: 768px) 45vw, 100vw" className="object-cover" /></span>
+            <div><h2 id="collection-story" className="h-section">Four honeys, four characters</h2>
+              <ul className="mt-5 divide-y divide-line border-y border-line sm:mt-7">{honey.filter((p) => p.tagline).map((p) => <li key={p.id}><Link href={`/products/${p.slug}`} className="group block py-4"><span className="display block text-xl decoration-gold decoration-2 underline-offset-4 group-hover:underline sm:text-2xl">{p.tagline}</span><span className="mt-0.5 block text-muted">{p.name}. {p.short_description}</span></Link></li>)}</ul></div>
+          </div>
+        </section>
+      )}
+
+      {chat && (
+        <section aria-labelledby="meet-mihi" className="relative overflow-hidden bg-sand py-11 sm:py-16 lg:py-24">
+          <Drawing name="grass" className="inset-x-0 bottom-0 h-20 w-full opacity-[0.13] sm:h-36" />
+          <div className="wrap relative grid items-center gap-8 md:grid-cols-[4fr_5fr] lg:gap-20">
+            <div><p className="kicker">The little wonder seeker</p><h2 id="meet-mihi" className="h-section mt-3">Meet MIHI</h2>
+              <blockquote className="mt-4 font-serif text-xl leading-relaxed text-brand italic sm:text-2xl">“The world is full of little wonders. I just happen to notice them.”</blockquote>
+              <p className="mt-4 max-w-prose leading-relaxed text-muted sm:text-lg">MIHI is the storyteller of our love for nature, and our automated shopping assistant. Tell her what you like, and she&apos;ll help you find your honey.</p><AskMihi /></div>
+            <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl"><Image src="/images/mihi.jpg" alt="Drawing of MIHI in a garden, holding a camera and smiling up at a small bird" fill sizes="(min-width: 768px) 55vw, 100vw" className="object-cover" /></span>
           </div>
         </section>
       )}

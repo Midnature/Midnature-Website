@@ -20,6 +20,7 @@ Each line is a point to return to: `git checkout <commit>`, or roll the preview 
 | --- | --- |
 | `20261225000100_checkout` | The ordering lock, members-only cash on delivery, guest orders joining an account |
 | `20261225000200_shop_tools` | `offline_bills`, `email_log`, `ugc_videos`; an end date on memberships; phone and "told on" for Notify Me; place, photo and order on reviews; the welcome offer switch; two storage buckets; their access rules |
+| `20261225000300_collection` | Story title, highlights and story picture on products; sizes that can wait without a price but can't be sold until they have one; what a combo or basket holds |
 
 After the second one, every function on the live project was compared with the tested copy: identical.
 
@@ -39,8 +40,16 @@ After the second one, every function on the live project was compared with the t
 | 10 | Workers Paid guide in SETUP.md. Nothing was bought |
 | 11 | Stricter content policy, security review, less script on each page, full regression |
 
+## The Honey Collection and MIHI
+
+Four honeys with story titles, sizes waiting for prices, six combos, The Big Basket, faint line drawings, and MIHI as the shopping assistant. The words and sizes are in `supabase/honey-collection.sql`, which is safe to run twice and changes no price and no stock.
+
+To go back: commit `cb64b4c` is the site before this. The database change only adds to what was there, so that older code still runs on it.
+
+Waiting for the owner: prices for the new sizes, two combos and the basket; the brand's own product stories; photos; the welcome coupon; Jamun's region and Sidr's country.
+
 ## Tests
 
-Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 170 database rules, the backup and restore cycle, types and lint.
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 178 database rules, the backup and restore cycle, types and lint.
 
 Run by hand in a browser against an isolated copy with invented records: orders and payments with a stand-in for Razorpay, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.

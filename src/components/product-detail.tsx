@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Minus, Play, Plus } from "lucide-react";
-import { Price, percentOff } from "@/components/product-card";
+import { NoPhoto, Price, percentOff } from "@/components/product-card";
 import { NotifyMe } from "@/components/small-forms";
 import { cartActions } from "@/lib/cart";
 import { rupees } from "@/lib/format";
@@ -16,6 +16,7 @@ export function ProductGallery({ images, video, name }: { images: { url: string;
     <div>
       <div className="relative aspect-[6/5] overflow-hidden rounded-3xl border border-line bg-sand">
         {showVideo ? <video key={video} src={video} controls autoPlay muted playsInline className="absolute inset-0 size-full object-contain" /> : images[at] && <Image src={images[at].url} alt={images[at].alt || name} fill preload={at === 0} sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />}
+        {!images.length && !video && <NoPhoto name={name} className="text-2xl sm:text-3xl" />}
       </div>
       {images.length + (video ? 1 : 0) > 1 && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -37,7 +38,7 @@ export function Quantity({ value, max, onChange, name }: { value: number; max: n
   );
 }
 
-export function ProductBuy({ variants, productId, name }: { variants: Variant[]; productId: string; name: string }) {
+export function ProductBuy({ variants, soon, productId, name }: { variants: Variant[]; soon: string[]; productId: string; name: string }) {
   const router = useRouter();
   const [id, setId] = useState((variants.find((v) => v.available > 0) ?? variants[0]).id);
   const [n, setN] = useState(1);
@@ -53,6 +54,7 @@ export function ProductBuy({ variants, productId, name }: { variants: Variant[];
               <input type="radio" name="size" value={x.id} checked={x.id === id} onChange={() => { setId(x.id); setN(1); }} className="sr-only" />{x.label}{x.available <= 0 && <span className="font-normal"> (out of stock)</span>}
             </label>
           ))}
+          {soon.map((s) => <span key={s} className="rounded-xl border border-dashed border-line px-5 py-2.5 text-muted">{s} <span className="text-sm">(coming soon)</span></span>)}
         </div>
       </fieldset>
       {v.available > 0 ? (
