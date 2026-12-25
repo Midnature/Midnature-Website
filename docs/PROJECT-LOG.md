@@ -1,0 +1,46 @@
+# Project log
+
+What was changed on `launch`, how it was tested, and how to go back. Nothing here has been put on `main` or on a live shop.
+
+## Going back
+
+Each line is a point to return to: `git checkout <commit>`, or roll the preview back in Cloudflare > Deployments. Database changes only add things, so older code still runs on the newer database, except that reviews are now written only through the order page.
+
+| Commit | State |
+| --- | --- |
+| `7485014` | Before the performance work |
+| `fc174d0` | Before Phase 1 |
+| `79348ad` | Before Phase 2 (after banners, cart suggestions, mobile layout) |
+| `50a8a69` | Before Phases 3 to 8 (after checkout, tracking, ordering locks) |
+| `065ee76` | Before Phases 9 to 11 |
+
+## Database changes
+
+| Migration | What it adds |
+| --- | --- |
+| `20261225000100_checkout` | The ordering lock, members-only cash on delivery, guest orders joining an account |
+| `20261225000200_shop_tools` | `offline_bills`, `email_log`, `ugc_videos`; an end date on memberships; phone and "told on" for Notify Me; place, photo and order on reviews; the welcome offer switch; two storage buckets; their access rules |
+
+After the second one, every function on the live project was compared with the tested copy: identical.
+
+## Phases
+
+| | What was built |
+| --- | --- |
+| 1 | Cart suggestions, clickable swiping banners, mobile layouts, stock shown correctly after a sale |
+| 2 | Guest and account checkout with a review screen, tracking by phone, last-order reminder, bills. Ordering locked in Cloudflare and in the database |
+| 3 | Offline Bill Management, with its own table and numbers |
+| 4 | Cash on delivery only for members whose plan is active today |
+| 5 | Notify Me with phone, subscriber page, sending by Gmail or Resend, a log of every message |
+| 6 | Reviews from verified buyers, guests too, with a photo; approval, hide, spam, delete; sliding cards |
+| 7 | UGC videos: ten at most, 60 seconds, nothing downloaded until tapped |
+| 8 | Welcome popup, shown only while a working coupon stands behind it |
+| 9 | Why backups never ran, and a test of the whole cycle that GitHub repeats for every change |
+| 10 | Workers Paid guide in SETUP.md. Nothing was bought |
+| 11 | Stricter content policy, security review, less script on each page, full regression |
+
+## Tests
+
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 170 database rules, the backup and restore cycle, types and lint.
+
+Run by hand in a browser against an isolated copy with invented records: orders and payments with a stand-in for Razorpay, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.
