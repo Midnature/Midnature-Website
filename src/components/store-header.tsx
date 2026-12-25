@@ -1,5 +1,6 @@
 "use client";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
+import * as m from "framer-motion/m";
 import { Menu, ShoppingBag, User, X } from "lucide-react";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
@@ -27,18 +28,18 @@ export function StoreHeader() {
         <div className="-mr-2 flex items-center sm:gap-4">
           <Link href="/account" className="rounded-full p-2 transition-colors hover:bg-gold-wash"><User aria-hidden /><span className="sr-only">Your account</span></Link>
           <button className="relative rounded-full p-2 transition-colors hover:bg-gold-wash" onClick={() => cartActions.open(true)}><ShoppingBag aria-hidden /><span className="sr-only">Open cart, {count} items</span>
-            <motion.span key={count} initial={{ scale: 0.6 }} animate={{ scale: 1 }} aria-hidden="true" className="absolute -top-0.5 right-0 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-bold text-gold-light">{count}</motion.span>
+            <m.span key={count} initial={{ scale: 0.6 }} animate={{ scale: 1 }} aria-hidden="true" className="absolute -top-0.5 right-0 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-bold text-gold-light">{count}</m.span>
           </button>
         </div>
       </div>
       <AnimatePresence>
         {open && (
-          <motion.nav id="menu" aria-label="Mobile" initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.3 }} className="absolute inset-x-0 top-full overflow-hidden border-b border-gold/40 bg-cream shadow-xl lg:hidden">
+          <m.nav id="menu" aria-label="Mobile" initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.3 }} className="absolute inset-x-0 top-full overflow-hidden border-b border-gold/40 bg-cream shadow-xl lg:hidden">
             <div className="wrap max-h-[75svh] overflow-y-auto py-4">
               {LINKS.map(([href, name]) => <Link key={href} href={href} aria-current={at(href) ? "page" : undefined} className="display block border-b border-line py-3.5 text-xl aria-[current]:text-honey!">{name}</Link>)}
               <div className="grid grid-cols-2 gap-x-4 pt-4">{MORE.map(([href, name]) => <Link key={href} href={href} className="py-2 text-muted">{name}</Link>)}</div>
             </div>
-          </motion.nav>
+          </m.nav>
         )}
       </AnimatePresence>
     </header>

@@ -1,5 +1,6 @@
 "use client";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
+import * as m from "framer-motion/m";
 import { useState, type ReactNode } from "react";
 import { ProductCard } from "@/components/product-card";
 import type { Product, Rating } from "@/lib/catalog";
@@ -20,9 +21,9 @@ export function FilterGrid({ head, products, filters, ratings, empty }: { head: 
         )}
       </div>
       {shown.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:gap-7 xl:grid-cols-4">
-          <AnimatePresence initial={false} mode="popLayout">{shown.map((p) => <motion.li key={p.id} layout exit={{ opacity: 0 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}><ProductCard product={p} rating={ratings[p.id]} /></motion.li>)}</AnimatePresence>
-        </ul>
+        <><h2 className="sr-only">Products</h2><ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:gap-7 xl:grid-cols-4">
+          <AnimatePresence initial={false} mode="popLayout">{shown.map((p) => <m.li key={p.id} layout exit={{ opacity: 0 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}><ProductCard product={p} rating={ratings[p.id]} /></m.li>)}</AnimatePresence>
+        </ul></>
       ) : <p className="card border-dashed py-20 text-center text-muted">{empty}</p>}
     </MotionConfig>
   );

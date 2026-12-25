@@ -1,5 +1,6 @@
 "use client";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
+import * as m from "framer-motion/m";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
@@ -39,11 +40,11 @@ export function Hero() {
           choose(at + (b.clientX < a.x ? 1 : -1));
         }}>
         <AnimatePresence initial={false}>
-          <motion.div key={at} className="absolute inset-0 -z-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1 }}>
+          <m.div key={at} className="absolute inset-0 -z-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1 }}>
             <Image src={s.img} alt="" fill preload={at === 0} sizes="100vw" quality={75} draggable={false} className={`slow-zoom object-cover object-(--at) select-none ${s.focus}`} />
             {/* keeps the words readable over the picture at every width */}
             <div className={`absolute inset-0 ${s.dark ? "bg-linear-to-r from-brand-dark/85 via-brand-dark/45 to-transparent phone:from-brand-dark/90 phone:via-brand-dark/65 phone:to-brand-dark/20" : "bg-linear-to-r from-cream/85 via-cream/30 via-45% to-transparent to-70% phone:from-cream/95 phone:via-cream/75 phone:via-55% phone:to-cream/10 phone:to-100%"}`} />
-          </motion.div>
+          </m.div>
         </AnimatePresence>
         {at === 0 && <>
           <FlyingBee className="top-[12%] right-[8%] hidden md:block" box={[380, 150]} path="M10 130C80 160 130 60 210 78S300 110 330 20" delay={4} />
@@ -52,12 +53,12 @@ export function Hero() {
         {/* The whole banner is the link. Keyboards and screen readers get the button below instead, so it isn't read twice. */}
         <Link href={HREF} tabIndex={-1} aria-hidden="true" draggable={false} className="absolute inset-0" />
         <div className="wrap pointer-events-none relative flex h-full flex-col justify-center phone:pb-7">
-          <motion.div key={`t${at}`} aria-live={playing && !held ? "off" : "polite"} className="max-w-2xl phone:max-w-md" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 0.8, 0.3, 1] }}>
+          <m.div key={`t${at}`} aria-live={playing && !held ? "off" : "polite"} className="max-w-2xl phone:max-w-md" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 0.8, 0.3, 1] }}>
             <p className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-1.5 text-[0.78rem] font-semibold tracking-[0.12em] uppercase phone:gap-2 phone:px-3 phone:py-1 phone:text-[0.68rem] ${s.dark ? "border-gold/40 bg-brand/50 text-gold-light" : "border-brand/20 bg-white/50 text-brand"}`}><span className="size-1.5 rounded-full bg-gold" />{s.kicker}</p>
             <h1 className={`display mt-5 text-[2.6rem] leading-[1.08] sm:text-6xl lg:text-[4.4rem] phone:mt-3 phone:max-w-[18rem] phone:text-[1.85rem] phone:leading-[1.12] ${s.dark ? "text-white!" : ""}`}>{s.title}</h1>
             <p className={`mt-5 max-w-lg text-lg leading-relaxed phone:mt-2.5 phone:max-w-[19rem] phone:text-[0.95rem] phone:leading-snug ${s.dark ? "text-white/85" : "text-ink"}`}>{s.text}</p>
             <Link href={HREF} className={`pointer-events-auto mt-8 phone:mt-4 phone:min-h-11 phone:px-5 phone:py-2 ${s.dark ? "pill-gold" : "pill-green"}`}>{s.cta}<ArrowRight aria-hidden size={18} className={s.dark ? "" : "text-gold"} /></Link>
-          </motion.div>
+          </m.div>
         </div>
         <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 phone:bottom-1">
           {SLIDES.map((x, i) => (

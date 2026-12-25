@@ -1,6 +1,7 @@
 "use client";
 import { newsMark } from "@/lib/news";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
+import * as m from "framer-motion/m";
 import { Headset, MessageCircle, Minus, SendHorizontal, Tag, ThumbsDown, ThumbsUp, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
@@ -151,12 +152,12 @@ export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudg
   return (
     <MotionConfig reducedMotion="user">
       <div className={`fixed right-4 z-40 ${lift} ${open ? "max-sm:hidden" : ""}`}>
-        <AnimatePresence>{nudge && !open && <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute right-0 bottom-full mb-3 w-64 rounded-2xl border border-gold/60 bg-white p-4 shadow-lg"><p className="text-sm">{path.startsWith("/checkout") ? "Stuck on something? I can help you finish your order." : "Not sure which one? Tell me what you like and I'll help you choose."}</p><div className="mt-3 flex gap-2"><button className={`${small} bg-brand text-white`} onClick={() => show(true)}>Get help</button><button className={`${small} text-muted`} onClick={() => setNudge(false)}>No thanks</button></div></motion.div>}</AnimatePresence>
+        <AnimatePresence>{nudge && !open && <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute right-0 bottom-full mb-3 w-64 rounded-2xl border border-gold/60 bg-white p-4 shadow-lg"><p className="text-sm">{path.startsWith("/checkout") ? "Stuck on something? I can help you finish your order." : "Not sure which one? Tell me what you like and I'll help you choose."}</p><div className="mt-3 flex gap-2"><button className={`${small} bg-brand text-white`} onClick={() => show(true)}>Get help</button><button className={`${small} text-muted`} onClick={() => setNudge(false)}>No thanks</button></div></m.div>}</AnimatePresence>
         {!open && <button onClick={() => show(true)} aria-label="Open chat" className="grid size-15 place-items-center rounded-full border-2 border-gold bg-brand text-gold-light shadow-[0_10px_30px_-8px_rgba(16,52,42,0.7)] transition-transform hover:scale-105"><MessageCircle aria-hidden size={26} /></button>}
       </div>
       <AnimatePresence>
         {open && (
-          <motion.section role="dialog" aria-label="Chat with MIDNATURE" onKeyDown={(e) => { if (e.key === "Escape") show(false); }} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.3, ease: [0.22, 0.8, 0.3, 1] }}
+          <m.section role="dialog" aria-label="Chat with MIDNATURE" onKeyDown={(e) => { if (e.key === "Escape") show(false); }} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.3, ease: [0.22, 0.8, 0.3, 1] }}
             className="fixed z-50 flex flex-col overflow-hidden border-gold bg-cream shadow-2xl max-sm:inset-0 sm:right-4 sm:bottom-4 sm:h-[min(42rem,calc(100dvh-2rem))] sm:w-[25rem] sm:rounded-3xl sm:border">
             <header className="forest flex items-center gap-3 px-4 py-3 text-white"><span className="grid size-10 place-items-center rounded-full border border-gold/50 bg-brand text-gold"><Drop className="h-5" /></span><div className="flex-1"><p className="font-serif text-lg leading-tight font-bold">MID<span className="text-gold">NATURE</span></p><p className="text-xs text-white/80">{status === "human" ? "A person from our team is helping" : status === "waiting" ? "Waiting for our team" : "Automated shopping assistant"}</p></div><button onClick={() => show(false)} aria-label="Minimise chat" className="rounded-full p-2 hover:bg-white/15"><Minus aria-hidden /></button></header>
             <div ref={log} role="log" aria-live="polite" className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
@@ -169,7 +170,7 @@ export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudg
                   {m.cards.map((c, n) => <CardView key={n} card={c} live={live && !form} state={state!} refresh={refresh} send={send} />)}
                 </div>); })}
               {messages.length === 0 && !pending && !form && <div className="flex flex-wrap gap-2">{QUICK.filter(([n]) => n !== "Talk to support" || state?.human !== false).map(([name, m]) => <button key={name} className={`${small} border border-gold bg-white hover:bg-gold-wash`} onClick={() => (m ? send(m) : name === "Track my order" ? (state?.signedIn ? send("Where is my order?") : setForm("track")) : setForm("handoff"))}>{name}</button>)}</div>}
-              {pending && <><p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-sm bg-brand px-4 py-2.5 break-words whitespace-pre-line text-white">{pending}</p>{!person && <div role="status" className="flex w-fit gap-1.5 rounded-2xl rounded-tl-sm bg-white px-4 py-4 shadow-sm"><span className="sr-only">The assistant is typing</span>{[0, 1, 2].map((d) => <motion.span key={d} aria-hidden="true" className="size-2 rounded-full bg-gold" animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1, repeat: Infinity, delay: d * 0.18 }} />)}</div>}</>}
+              {pending && <><p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-sm bg-brand px-4 py-2.5 break-words whitespace-pre-line text-white">{pending}</p>{!person && <div role="status" className="flex w-fit gap-1.5 rounded-2xl rounded-tl-sm bg-white px-4 py-4 shadow-sm"><span className="sr-only">The assistant is typing</span>{[0, 1, 2].map((d) => <m.span key={d} aria-hidden="true" className="size-2 rounded-full bg-gold" animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1, repeat: Infinity, delay: d * 0.18 }} />)}</div>}</>}
               {state && form === "track" && <CardView card={{ type: "track" }} live state={state} refresh={refresh} />}
               {state && form === "handoff" && <Handoff state={state} refresh={refresh} />}
               {status === "waiting" && <button className="link mx-auto block text-sm" onClick={async () => { await post("/resume").catch(() => {}); await load(); }}>Keep chatting with the assistant meanwhile</button>}
@@ -179,7 +180,7 @@ export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudg
               <div className="flex items-end gap-2"><label htmlFor="chat-text" className="sr-only">Your message</label><textarea ref={field} id="chat-text" rows={1} maxLength={1000} value={text} placeholder="Ask in English or हिन्दी" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} className="field max-h-28 min-h-11 flex-1 resize-none rounded-2xl! field-sizing-content" /><button aria-label="Send" disabled={!text.trim() || !!pending} className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-brand-dark transition-colors hover:bg-gold-light disabled:opacity-40"><SendHorizontal aria-hidden size={19} /></button></div>
               <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><p>{person ? "Messages go to our team" : "Don't share card, bank or OTP details here."}</p>{!person && state?.human && <button type="button" className="link shrink-0" onClick={() => setForm("handoff")}>Talk to a person</button>}</div>
             </form>
-          </motion.section>
+          </m.section>
         )}
       </AnimatePresence>
     </MotionConfig>

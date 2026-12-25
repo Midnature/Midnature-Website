@@ -1,6 +1,7 @@
 import { AnnouncementBar, Marquee } from "@/components/announcement-bar";
 import { CartDrawer } from "@/components/cart-drawer";
 import { ChatWidget } from "@/components/chat-widget";
+import { Motion } from "@/components/motion";
 import { StoreFooter } from "@/components/store-footer";
 import { StoreHeader } from "@/components/store-header";
 import { getChatIntro, getStore } from "@/lib/catalog";
@@ -14,7 +15,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const [{ settings: s, announcements }, chat] = await Promise.all([getStore(), getChatIntro()]);
   const lines = [...(s.marquee as string[]), ...(s.free_shipping_over_paise ? [`Free delivery above ${rupees(s.free_shipping_over_paise)}`] : [])];
   return (
-    <>
+    <Motion>
       <a href="#main" className="sr-only focus:not-sr-only focus:p-3">Skip to content</a>
       <Marquee lines={lines} />
       {s.announcement_enabled && announcements.length > 0 && <AnnouncementBar items={announcements} background={s.announcement_background} color={s.announcement_color} />}
@@ -23,6 +24,6 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <StoreFooter email={s.support_email} phone={s.support_phone} instagram={s.instagram_url} />
       <CartDrawer />
       {chat && <ChatWidget {...chat} />}
-    </>
+    </Motion>
   );
 }

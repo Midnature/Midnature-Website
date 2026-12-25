@@ -24,7 +24,7 @@ export function VideoCard({ v }: { v: UgcVideo }) {
           : <button className="group absolute inset-0 size-full focus-visible:-outline-offset-4" onClick={() => setOn(true)} aria-label={`Play ${v.title}`}>
               {v.poster_url && <Image src={v.poster_url} alt="" fill loading="lazy" sizes="(min-width: 640px) 240px, 58vw" className="object-cover" />}
               <span className="absolute inset-0 bg-linear-to-t from-brand-dark/60 to-transparent" /><span className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full bg-white/90 text-brand transition-transform group-hover:scale-105"><Play aria-hidden size={24} className="ml-1 fill-current" /></span>
-              <span className="absolute right-3 bottom-3 rounded-full bg-brand-dark/80 px-2 py-0.5 text-xs text-white tabular-nums">0:{String(Math.min(59, Math.max(1, Math.round(v.duration_seconds)))).padStart(2, "0")}</span></button>}
+              <span aria-hidden className="absolute right-3 bottom-3 rounded-full bg-brand-dark/80 px-2 py-0.5 text-xs text-white tabular-nums">0:{String(Math.min(59, Math.max(1, Math.round(v.duration_seconds)))).padStart(2, "0")}</span></button>}
       </div>
       <figcaption className="mt-3"><strong className="block leading-snug">{v.title}</strong>{v.caption && <span className="mt-0.5 block text-sm text-muted">{v.caption}</span>}</figcaption>
     </figure>

@@ -1,5 +1,6 @@
 "use client";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
+import * as m from "framer-motion/m";
 import { X } from "lucide-react";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
@@ -33,7 +34,7 @@ function Contents() {
   }, []);
   const left = q?.free_shipping_over ? q.free_shipping_over - (q.subtotal - q.discount) : 0;
   return (
-    <motion.div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Your cart" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: 0.4, ease: [0.22, 0.8, 0.3, 1] }}
+    <m.div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Your cart" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ duration: 0.4, ease: [0.22, 0.8, 0.3, 1] }}
       className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l-4 border-gold bg-cream outline-none">
       <div className="flex items-center justify-between border-b border-line px-5 py-3 sm:py-4"><h2 className="display text-xl">Your cart{count > 0 && <span className="ml-2 rounded-full bg-gold-wash px-2.5 py-1 align-middle font-sans text-xs font-bold text-honey">{count} {count === 1 ? "item" : "items"}</span>}</h2><button className="-mr-2 rounded-full p-2.5 hover:bg-gold-wash" onClick={() => cartActions.open(false)}><X aria-hidden /><span className="sr-only">Close cart</span></button></div>
       {!cart.items.length ? (
@@ -47,7 +48,7 @@ function Contents() {
             <div className="border-t border-line bg-white p-5 max-sm:py-4">
               {!!q.free_shipping_over && (
                 <div className="mb-3 text-sm"><p>{left > 0 ? <>Add <strong>{rupees(left)}</strong> more for free delivery</> : "You've got free delivery"}</p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand"><motion.div className="h-full rounded-full bg-gold" animate={{ width: `${Math.min(100, ((q.subtotal - q.discount) / q.free_shipping_over) * 100)}%` }} /></div></div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand"><m.div className="h-full rounded-full bg-gold" animate={{ width: `${Math.min(100, ((q.subtotal - q.discount) / q.free_shipping_over) * 100)}%` }} /></div></div>
               )}
               <p className="flex justify-between text-lg font-bold"><span>Items</span><span className="tabular-nums">{rupees(q.subtotal)}</span></p>
               <p className="mb-3 text-sm text-muted">Delivery and coupons are worked out next.</p>
@@ -56,7 +57,7 @@ function Contents() {
           )}
         </>
       )}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -64,7 +65,7 @@ export function CartDrawer() {
   const open = useDrawer();
   return (
     <MotionConfig reducedMotion="user"><AnimatePresence>
-      {open && <div className="fixed inset-0 z-50"><motion.div className="absolute inset-0 bg-brand-dark/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => cartActions.open(false)} /><Contents /></div>}
+      {open && <div className="fixed inset-0 z-50"><m.div className="absolute inset-0 bg-brand-dark/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => cartActions.open(false)} /><Contents /></div>}
     </AnimatePresence></MotionConfig>
   );
 }
