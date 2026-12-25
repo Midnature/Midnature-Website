@@ -39,6 +39,10 @@ begin
     update public.products set description = r.story where slug = r.slug and description like r.was;
   end loop;
 
+  -- the picture beside two of the stories, only where none was chosen
+  update public.products set story_image_url = '/images/jamun-tree.jpg' where slug = 'jamun-monofloral-raw-honey' and story_image_url is null;
+  update public.products set story_image_url = '/images/jujube-branch.jpg' where slug = 'sidr-reserve-raw-honey' and story_image_url is null;
+
   -- what search engines show
   update public.products set seo_description = left(name || coalesce(', ' || tagline, '') || '. ' || rtrim(short_description, '.') || '. From MIDNATURE.', 160) where seo_description is null and short_description is not null and status = 'active';
 
