@@ -46,7 +46,9 @@ Four honeys with story titles, sizes waiting for prices, six combos, The Big Bas
 
 To go back: commit `cb64b4c` is the site before this. The database change only adds to what was there, so that older code still runs on it.
 
-Waiting for the owner: prices for the new sizes, two combos and the basket; the brand's own product stories; photos; the welcome coupon; Jamun's region and Sidr's country.
+`supabase/launch-content.sql` then fills in the stories, the starting prices, pictures for the three new packs and the WELCOME10 offer. The prices follow the 250 g prices that were already there; they are not worked out from costs.
+
+Waiting for the owner: real costs, photos, image rights, Jamun's region and Sidr's country.
 
 ## Tests
 

@@ -1,3 +1,4 @@
+import { Drawing } from "@/components/drawing";
 import type { Metadata } from "next";
 import { Droplet } from "lucide-react";
 import Image from "next/image";
@@ -55,15 +56,15 @@ export default async function ProductPage({ params }: Props) {
               <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-white">{p.contents.map((c) => <li key={c.item.slug} className="flex items-baseline justify-between gap-4 px-4 py-3"><span><Link href={`/products/${c.item.slug}`} className="link font-medium">{c.item.name}</Link>{c.item.short_description && <span className="block text-sm text-muted">{c.item.short_description}</span>}</span><span className="shrink-0 text-sm font-semibold">{c.quantity > 1 && `${c.quantity} × `}{c.size_label}</span></li>)}</ul>
             </section>
           )}
-          {p.description && <div className="mt-8 max-w-prose leading-relaxed whitespace-pre-line">{p.description}</div>}
+          {!p.tagline && p.description && <div className="mt-8 max-w-prose leading-relaxed whitespace-pre-line">{p.description}</div>}
           {facts.length > 0 && <dl className="mt-8 divide-y divide-line border-y border-line">{facts.map(([k, v]) => <div key={k} className="grid gap-1 py-4 sm:grid-cols-[9rem_1fr]"><dt className="font-semibold">{k}</dt><dd className="whitespace-pre-line text-muted">{v}</dd></div>)}</dl>}
         </div>
       </div>
-      {p.story_image_url && (
-        <figure className="mt-14 grid items-center gap-6 sm:mt-20 md:grid-cols-[3fr_2fr] md:gap-12">
-          <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl bg-sand"><Image src={p.story_image_url} alt="" fill sizes="(min-width: 768px) 55vw, 100vw" className="object-cover" /></span>
-          <figcaption>{p.tagline && <span className="display block text-3xl sm:text-4xl">{p.tagline}</span>}{p.short_description && <span className="mt-3 block text-lg text-muted">{p.short_description}</span>}</figcaption>
-        </figure>
+      {(p.tagline || p.story_image_url) && (
+        <section className={`relative isolate mt-14 overflow-hidden sm:mt-20 ${p.story_image_url ? "grid items-center gap-7 md:grid-cols-2 md:gap-14" : "rounded-3xl bg-sand px-6 pt-12 pb-44 sm:px-12 sm:pt-16 sm:pb-56"}`}>
+          {p.story_image_url ? <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl bg-sand"><Image src={p.story_image_url} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" /></span> : <Drawing name={(["village", "lotus", "grass"] as const)[p.sort_order % 3]} className="inset-x-0 bottom-0 -z-10 h-40 w-full opacity-30 sm:h-52" />}
+          <div className={p.story_image_url ? "" : "mx-auto max-w-2xl"}><h2 className="display text-3xl sm:text-4xl">{p.tagline || p.name}</h2>{p.tagline && p.description && <div className="mt-5 max-w-prose text-lg leading-relaxed whitespace-pre-line">{p.description}</div>}</div>
+        </section>
       )}
       {reviews.length > 0 && (
         <section id="reviews" className="mt-14 scroll-mt-32 sm:mt-20"><h2 className="h-section">Reviews from buyers</h2>

@@ -22,7 +22,7 @@ export default function OurStory() {
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-2">{[["acacia-sundarban", "Two honey jars, one pale and one dark"], ["ghee", "A jar of golden ghee on a wooden board"]].map(([k, alt]) => <div key={k} className="relative aspect-[6/5]"><Image src={`/images/${k}.jpg`} alt={alt} fill sizes="(min-width: 640px) 50vw, 50vw" className="object-cover" /></div>)}</div>
+      <div className="grid grid-cols-2">{[["forest-gathering", "Someone lifting honeycomb from a tree in a sunlit forest"], ["mangrove-mist", "Mangroves reflected in still water on a misty morning"]].map(([k, alt]) => <div key={k} className="relative aspect-[6/5]"><Image src={`/images/${k}.jpg`} alt={alt} fill sizes="(min-width: 640px) 50vw, 50vw" className="object-cover" /></div>)}</div>
       <div className="forest border-t-4 border-gold py-12 text-center sm:py-16"><p className="font-serif text-3xl font-bold text-white">Start with one jar</p><Link href="/collections/honey" className="pill-gold mt-6">Explore the honeys</Link></div>
     </>
   );
