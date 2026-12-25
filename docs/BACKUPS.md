@@ -32,6 +32,26 @@ Checked in December 2026; limits can change.
 - **GitHub Actions:** free without limit for a public repository; 2,000 minutes a month for a private one. A backup takes a few minutes.
 - **Supabase:** a backup counts towards the free 5 GB of monthly downloads. Only new photos and videos are downloaded.
 
+### Why it wasn't working (found 25 December 2026)
+
+1. **GitHub couldn't see the job.** GitHub starts jobs by button or by clock only when their files are on the `main` branch. They are on `launch`, so GitHub listed none and none had ever run.
+2. **The website had no key to ask with** (`BACKUP_GITHUB_TOKEN`).
+3. **There was nowhere to save to:** no R2 bucket and no keys for it.
+4. **The job had no access to the shop:** no secrets in GitHub.
+
+The code itself works. `tools/backup/selftest.mjs` runs the real backup and restore through a whole disaster with invented records, and GitHub repeats it for every change on `launch` (Actions > Checks). So backups start once `main` has these files and the steps below are done.
+
+### The GitHub token
+
+- **Why:** a website on Cloudflare can't run the programs that copy a database, so it asks GitHub to. The token is only for asking.
+- **Least it needs:** a *fine-grained* token, *only* this repository, *Actions: Read and write*. No access to code, no account permissions. A "classic" token would give far too much.
+- **If it ends or leaks:** nothing is lost. Delete it at GitHub and make another. Backups go on by the spare clock. The page shows how many days it has left.
+- It is stored only as a Cloudflare secret, and never appears in a page, a log or the code.
+
+### Code and data are two different backups
+
+The website's code is safe in GitHub, with every past version. Its database, photos and videos are what this page backs up. You need both.
+
 ## Set it up (about 20 minutes)
 
 Do this after the database exists (SETUP.md, step 1). Type keys only into the boxes named here, never into chat, email or a file.

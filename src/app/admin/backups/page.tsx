@@ -12,7 +12,7 @@ export const metadata = { title: "Backup & Recovery" };
 const KIND: Record<string, string> = { daily: "Daily", manual: "By hand", safety: "Before a restore" };
 const TARGET: Record<string, string> = { rehearsal: "Practice", staging: "Staging project", production: "Live shop" };
 const WHAT: Record<string, string> = { everything: "Everything", database: "Records", files: "Photos and videos" };
-const GUIDE = `https://github.com/${REPO}/blob/main/docs/BACKUPS.md`;
+const GUIDE = `https://github.com/${REPO}/blob/launch/docs/BACKUPS.md`;
 const word = (r: { status: string; started: string }) => (stuck(r) ? <Badge value="failed">Didn&apos;t finish</Badge> : r.status === "running" ? <Badge value="pending">Running</Badge> : r.status === "verified" ? <Badge value="active">Verified</Badge> : <Badge value="failed">Failed</Badge>);
 
 export default async function Backups() {

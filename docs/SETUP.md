@@ -74,7 +74,7 @@ The Supabase address and publishable key are public by design and are already in
 | --- | --- |
 | `SUPABASE_SECRET_KEY` | As above. Needed |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Step 5 |
-| `RESEND_API_KEY` | Step 6 |
+| `SMTP_USER` and `SMTP_PASSWORD`, or `RESEND_API_KEY` | Step 6 |
 | `EMAIL_FROM` | Step 6 |
 | `SITE_URL` | Only once you have a domain: your address, no slash at the end |
 
@@ -104,6 +104,29 @@ Checked in December 2026. These limits can change.
 
 **The 10 ms limit is the one to watch.** Public shop pages are kept by Cloudflare for five minutes (and cleared when you save a change in the admin), so most visits need very little. Account, cart, checkout, chat and admin pages are never kept. Admin, account and checkout pages are drawn for each person and may need more than 10 ms. Look at **Workers & Pages > midnature-website > Metrics** for "Exceeded CPU limit". If you see it, Cloudflare's Workers Paid plan (from $5 a month) removes the problem with no change to the site. Nothing turns it on without you.
 
+### Moving to Workers Paid
+
+Checked on Cloudflare's own pages on 25 December 2026; look again on the day.
+
+| | |
+| --- | --- |
+| Fixed cost | US$5 a month for the account, every month until you cancel. Tax and your bank's conversion charge may come on top |
+| Included each month | 10 million requests and 30 million milliseconds of processing |
+| Beyond that | US$0.30 for each further million requests, US$0.02 for each further million milliseconds |
+| Processing for one request | Up to 30 seconds, instead of the Free plan's 10 milliseconds. This is the reason to move |
+| An example, not a promise | 100,000 page views a month, if each makes 10 requests to the Worker at 50 ms, is 1 million requests and 50 million ms: US$5 + 20 x US$0.02 = about **US$5.40** |
+
+**The US$5 is not a ceiling.** Heavy traffic or an attack adds usage charges. Cloudflare has a **spending limit** for this: Billing > Spend limits > Workers. It counts only the usage above what's included, not the US$5. When it is reached Cloudflare stops *all* your Workers, so the shop goes offline until the next period or until you raise it. It isn't exact, because counting takes a while. A good start: an email alert at US$3 and a limit of US$10.
+
+To buy it, when everything else is ready:
+
+1. Cloudflare > **Workers & Pages > Plans** > **Workers Paid**. Read the last screen: it should say US$5 a month and nothing else.
+2. Don't add Workers for Platforms, Images, Argo, Load Balancing, R2 plans, Pro or any other extra. This shop needs none of them. Turning on R2 for backups is separate and free up to 10 GB.
+3. Confirm the payment yourself. Then set the alert and limit above.
+4. No code changes: the longer processing time applies by itself.
+
+To go back: the same page > cancel. The shop then has the Free plan's limits again.
+
 ## 5. Connect Razorpay
 
 1. In Razorpay, stay in **Test mode** and make API keys. Add both to Cloudflare as secrets.
@@ -116,15 +139,20 @@ Without keys, checkout offers only cash on delivery (if you've turned it on).
 
 ## 6. Connect email
 
-The chat assistant needs no key and no account: it is part of the site and costs nothing per message. Email is what lets it send order codes, new-request alerts and your replies.
+Order confirmations with the invoice link, Notify Me messages, chat order codes and replies all go through one sender. Use **one** of these. Admin > Settings > Email shows which is on, has a **Send a test to me** button, and lists what was sent and what wasn't.
 
-1. At [resend.com](https://resend.com), verify your domain and create an API key.
-2. Add `RESEND_API_KEY`, and `EMAIL_FROM` such as `MIDNATURE <care@midnature.in>`, in Cloudflare.
-3. In Admin > Settings, set the support email. New requests are sent there.
+**Your Gmail address (free, about 500 a day, set up in five minutes)**
 
-You can use the same Resend account for the sign-in emails in step 2. Without email, the chat can't send order codes, so it points people to Track an order.
+1. Sign in to the Google account that should be the sender, and turn on 2-Step Verification: Google Account > Security.
+2. Open **App passwords** (search for it in Google Account), name it "MIDNATURE website" and copy the 16 letters. This isn't your normal password and only sends mail. You can delete it any time.
+3. Cloudflare > the Worker > **Settings > Variables and Secrets**. Add both as **Secret**: `SMTP_USER` (the full Gmail address) and `SMTP_PASSWORD` (the 16 letters). For the preview, add them to the preview's variables too.
+4. Admin > Settings > Email > **Send a test to me**.
 
-Then try the chat: "I want honey for my tea", "मुझे 500 रुपये तक का शहद चाहिए", "where is my order", "can honey cure my cough?" (it should decline) and "talk to a person".
+**Resend, once you have your own domain** (messages then come from your brand's address): resend.com > add the domain and its DNS records > API key. Add `RESEND_API_KEY`, and `EMAIL_FROM` such as `MIDNATURE <care@midnature.in>`. If both are present, Gmail is used, so remove the two SMTP ones.
+
+Then in Admin > Settings, set the support email. Requests from the chat are sent there.
+
+The sign-in emails in step 2 are sent by Supabase and need the same details typed there: host `smtp.gmail.com`, port `465`, the Gmail address and the app password. Without email, the chat can't send order codes, so it points people to Track an order.
 
 ## 7. Fill in the admin
 

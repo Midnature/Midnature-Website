@@ -59,9 +59,33 @@ Orders are placed automatically each night when they're due. For a members' disc
 - It can't change or cancel orders, refund, or alter prices. Those come to you.
 - To see an order, a customer signs in, or enters the order number and phone and then a code emailed to the address on the order. Never give order details to someone in chat just because they know the number.
 
-## Notify me and the newsletter
+A member has a **last day** if you set one. The day after, cash on delivery, member coupons and automatic orders stop by themselves.
 
-The site collects the addresses. Sending is up to you: copy them from the product page or Enquiries into your email tool, using BCC.
+## Offline Bill Management
+
+For sales made in person. Orders > **Offline Bill Management** > New bill. Pick products or type your own items, change prices, take a discount, add GST if you have a GSTIN, and save. Print it on A4 or an 80 mm roll, or download the PDF.
+
+- These bills have their own numbers (MNS/2627/00001) and stay out of online orders, invoices and reports. Export them for your accountant with XLSX.
+- A saved bill can't be edited, because numbers must stay trustworthy. **Correct this bill** makes a new one and cancels the old. An unpaid one can be marked as paid.
+- **Stock doesn't change.** Take what you sold off the shelf in Inventory > Adjust stock.
+
+## Notify Me subscribers
+
+Everyone who asked to be told about a product, with their phone if they gave it. Phones are for you to call; the site never texts anyone. When a product is in stock, ordering is open and email is connected, **Email them now** tells up to 50 people at a time. The nightly job does the same for whoever is left. Each person is written to once. Every message has a link to stop.
+
+Newsletter addresses are in Enquiries. Sending is up to you: copy them into your email tool, using BCC.
+
+## Reviews
+
+The form appears by itself on the customer's order page after you mark the order **Delivered**, for guests too. Nothing shows until you approve it. **Hide** takes a review off the shop and keeps it, **Spam** files it away, **Delete** removes it and its photo for good. Approve unhappy reviews too: hiding them misleads buyers and may break consumer law.
+
+## UGC videos
+
+Up to 10 videos, 60 seconds and 40 MB each, shown under the reviews. MP4 (H.264) works on every phone. From an iPhone, if a video is refused, share it as "Most Compatible" first. Get the person's permission in writing. Supabase's free plan holds 1 GB and sends out 5 GB a month, so ten small videos are better than ten big ones.
+
+## Welcome popup
+
+Coupons > **Welcome popup** > choose the percentage > create. New visitors see it once, 3.5 seconds after the home page opens, and not again for 30 days. It only shows while a working first-order coupon stands behind it. The discount itself is checked on the server against the customer's email, phone and account.
 
 ## When changes appear
 

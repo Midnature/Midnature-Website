@@ -21,7 +21,7 @@ export function AdminNav({ email, badges }: { email: string; badges: Record<stri
     <div className="forest z-30 text-white max-lg:sticky max-lg:top-0 lg:min-h-screen lg:border-r-4 lg:border-gold">
       <div className="flex h-16 items-center justify-between px-5 lg:h-20"><Link href="/admin" className="font-serif text-xl font-bold tracking-wide">MID<span className="text-gold">NATURE</span></Link>
         <button className="p-2 lg:hidden" aria-expanded={open} onClick={() => setOpenAt(open ? null : path)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">Menu</span></button></div>
-      <nav aria-label="Admin" className={`${open ? "block" : "hidden"} max-h-[calc(100vh-4rem)] overflow-y-auto px-3 pb-6 lg:sticky lg:top-0 lg:block lg:max-h-screen`}>
+      <nav aria-label="Admin" className={`${open ? "block" : "hidden"} max-h-[calc(100vh-4rem)] overflow-y-auto px-3 pb-6 [scrollbar-color:var(--color-moss)_transparent] [scrollbar-width:thin] lg:sticky lg:top-0 lg:block lg:max-h-screen`}>
         {GROUPS.map((g) => (
           <div key={g.name} className="mt-4 first:mt-0"><p className="px-3 pb-1 text-xs font-semibold text-gold-light">{g.name}</p>
             {g.links.map(([href, name, Icon]) => { const on = href === "/admin" ? path === href : path.startsWith(href); return (
