@@ -143,7 +143,7 @@ function packs(c: Ctx): string | null {
   if (!all.length) return null;
   const pairs = all.filter((p) => !isBasket(p)), basket = all.find(isBasket);
   m.shown = all.slice(0, 4).map((p) => p.slug); c.cards.push(show([...(basket ? [basket] : []), ...pairs])); chips(c, "choose", "compareAll");
-  const line = (p: Product) => `${p.name}${p.status === "coming_soon" ? t({ en: ", coming soon", hi: ", जल्द आ रहा है", hl: ", jaldi aa raha hai" }) : p.variants[0] ? `, ${rupees(from(p))}${inStock(p) ? "" : t({ en: ", out of stock", hi: ", स्टॉक में नहीं", hl: ", out of stock" })}` : ""}`;
+  const line = (p: Product) => `${p.name}${p.status === "coming_soon" ? t({ en: ", coming soon", hi: ", जल्द आ रहा है", hl: ", jaldi aa raha hai" }) : p.variants[0] ? `, ${p.variants.length > 1 ? p.variants.map((v) => `${v.label} ${rupees(v.price_paise)}`).join(" / ") : rupees(from(p))}${inStock(p) ? "" : t({ en: ", out of stock", hi: ", स्टॉक में नहीं", hl: ", out of stock" })}` : ""}`;
   return [pairs.length ? `${t({ en: `Each combo is two ${pairs[0].contents[0].size_label} jars of different honeys, so you can taste them side by side:`, hi: `हर कॉम्बो में दो अलग शहद के ${pairs[0].contents[0].size_label} के जार होते हैं:`, hl: `Har combo mein do alag honey ke ${pairs[0].contents[0].size_label} jars hote hain:` })}\n${pairs.map(line).join("\n")}` : "",
     basket ? `${line(basket)}\n${t({ en: `It holds ${basket.contents.length} honeys, ${basket.contents[0].size_label} of each:`, hi: `इसमें ${basket.contents.length} शहद हैं, हर एक ${basket.contents[0].size_label}:`, hl: `Isme ${basket.contents.length} honey hain, har ek ${basket.contents[0].size_label}:` })} ${basket.contents.map((x) => x.item.name).join(", ")}.` : ""].filter(Boolean).join("\n\n");
 }

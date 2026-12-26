@@ -178,7 +178,7 @@ const productSchema = z.object({
   contents: z.array(z.object({ item_id: z.uuid("Choose a product for each item inside"), size_label: z.string().trim().min(1, "Say what size each item inside is").max(40), quantity: z.number().int().min(1).max(20) })).max(12),
   images: z.array(z.object({ url: z.string().min(1).max(600), alt: z.string().trim().max(200) })).max(5, "Use up to 5 images"),
   variants: z.array(z.object({ id: z.uuid().nullish(), label: z.string().trim().min(1, "Every size needs a name, such as 500 g").max(40), sku: z.string().trim().min(1, "Every size needs a SKU").max(40), mrp_paise: z.number().int().positive("Enter an MRP for every size").nullable(), selling_price_paise: z.number().int().positive("Enter a selling price for every size").nullable(),
-    discount_kind: z.enum(["none", "percent", "fixed"]), discount_value: z.number().int().min(0), weight_grams: z.number().int().positive().nullable(), low_stock_at: z.number().int().min(0), is_active: z.boolean() })).max(20),
+    discount_kind: z.enum(["none", "percent", "fixed"]), discount_value: z.number().int().min(0), weight_grams: z.number().int().positive().nullable(), low_stock_at: z.number().int().min(0), stock_change: z.number().int().min(-999999).max(999999), is_active: z.boolean() })).max(20),
 });
 export type ProductInput = z.input<typeof productSchema>;
 

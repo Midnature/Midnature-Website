@@ -21,6 +21,7 @@ Each line is a point to return to: `git checkout <commit>`, or roll the preview 
 | `20261225000100_checkout` | The ordering lock, members-only cash on delivery, guest orders joining an account |
 | `20261225000200_shop_tools` | `offline_bills`, `email_log`, `ugc_videos`; an end date on memberships; phone and "told on" for Notify Me; place, photo and order on reviews; the welcome offer switch; two storage buckets; their access rules |
 | `20261225000300_collection` | Story title, highlights and story picture on products; sizes that can wait without a price but can't be sold until they have one; what a combo or basket holds |
+| `20261227000100_edit_stock` | Stock can be corrected on the product page, through the same recorded function |
 
 After the second one, every function on the live project was compared with the tested copy: identical.
 
@@ -46,12 +47,12 @@ Four honeys with story titles, sizes waiting for prices, six combos, The Big Bas
 
 To go back: commit `cb64b4c` is the site before this. The database change only adds to what was there, so that older code still runs on it.
 
-`supabase/launch-content.sql` then fills in the stories, the starting prices, pictures for the three new packs and the WELCOME10 offer. The prices follow the 250 g prices that were already there; they are not worked out from costs.
+`supabase/combo-sizes.sql` adds the 500 g + 500 g size to the six pairs. `supabase/launch-content.sql` then fills in the stories, the starting prices, pictures for the three new packs and the WELCOME10 offer. The prices follow the 250 g prices that were already there; they are not worked out from costs.
 
 Waiting for the owner: real costs, photos, image rights, Jamun's region and Sidr's country.
 
 ## Tests
 
-Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 178 database rules, the backup and restore cycle, types and lint.
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 180 database rules, the backup and restore cycle, types and lint.
 
 Run by hand in a browser against an isolated copy with invented records: orders and payments with a stand-in for Razorpay, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.

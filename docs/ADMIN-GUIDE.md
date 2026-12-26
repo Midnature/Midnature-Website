@@ -30,6 +30,10 @@ Open **Products**, choose one, and you can change all of this yourself:
 - **What's inside:** the jars in a combo or basket, with their size and number.
 - **Sizes:** a size with no price shows as "coming soon". Enter the MRP and selling price, tick **On sale**, and save. The database refuses to put a size on sale without a price.
 
+To change anything about a product, open **Products** and press **Edit**. Everything is on that page, including stock. A stock number changed there is saved as a corrected count. When a batch arrives, use **Stock arrived** under Inventory instead, so its cost is counted.
+
+The six combos come in two sizes, 250 g + 250 g and 500 g + 500 g, and each size has its own price and stock.
+
 A combo has its own stock, separate from the single jars. If you pack ten combos, take those jars off the single-jar stock with **Adjust stock**.
 
 ## Stock

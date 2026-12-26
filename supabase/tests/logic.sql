@@ -420,4 +420,14 @@ select pg_temp.ok((select coming_sizes = '{}' from public.products where id = '2
 insert into public.product_contents (product_id, item_id, size_label) values ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', '250 g');
 select pg_temp.server();
 
+-- ---- stock changed while editing a product
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+create temp table edit_me on commit drop as select p.id pid, v.id vid, i.stock was, jsonb_build_object('id', p.id, 'name', p.name, 'slug', p.slug, 'category_id', p.category_id, 'status', 'draft', 'is_featured', false, 'images', '[]'::jsonb,
+  'variants', (select jsonb_agg(jsonb_build_object('id', x.id, 'label', x.label, 'sku', x.sku, 'mrp_paise', x.mrp_paise, 'selling_price_paise', x.selling_price_paise, 'discount_kind', x.discount_kind, 'discount_value', x.discount_value, 'is_active', x.is_active, 'stock_change', case when x.id = v.id then 7 end)) from public.product_variants x where x.product_id = p.id)) body
+from public.products p join public.product_variants v on v.product_id = p.id join public.inventory i on i.variant_id = v.id where p.id = '20000000-0000-0000-0000-000000000001' order by v.sort_order limit 1;
+select public.admin_save_product(body) from edit_me;
+select pg_temp.ok((select i.stock = e.was + 7 from edit_me e join public.inventory i on i.variant_id = e.vid), 'the difference is added to the stock');
+select pg_temp.ok((select m.reason = 'correction' and m.stock_change = 7 from edit_me e join public.stock_movements m on m.variant_id = e.vid order by m.id desc limit 1), 'and it is in the stock history');
+select pg_temp.server();
+
 rollback;
