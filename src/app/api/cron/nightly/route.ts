@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { canStart, startBackup } from "@/lib/backups";
-import { sendStatusEmail, statusEmails } from "@/lib/order-email";
+import { sendOwedEmails, sendStatusEmail, statusEmails } from "@/lib/order-email";
 import { askWhere, shiprocketReady } from "@/lib/shiprocket";
 import { emailReady, sendEmails } from "@/lib/email";
 import { siteUrl } from "@/lib/env";
@@ -28,10 +28,11 @@ export async function GET(request: Request) {
     const list = (due ?? []) as { id: string; email: string; full_name: string }[];
     boxes = (await sendEmails(list.map((b) => ({ kind: "honey-box", to: b.email, subject: "Your honey box is ready to order", text: `Hello ${b.full_name},\n\nIt's time for your next MIDNATURE honey box. Nothing has been ordered or charged: open your box, change it if you like, and buy it when it suits you.\n${siteUrl()}/account/club\n\nTo stop these reminders, pause or cancel the box on the same page.\n\nMIDNATURE` }))).catch((x) => { console.error("Box reminders not sent", x); return []; })).filter(Boolean).length;
   }
+  const again = await sendOwedEmails(3); // order emails that failed or never started
   // Shiprocket never repeats an update we missed, so ask about the parcels we've heard least from. Few at a time: the free plan allows 50 calls a run.
   let parcels = 0;
   if (shiprocketReady()) {
-    const { data: moving } = await db.from("shipments").select("awb").eq("state", "booked").not("awb", "is", null).or("status_id.is.null,status_id.not.in.(7,10,12,14,23,24,25,26,44)").order("updated_at").limit(8);
+    const { data: moving } = await db.from("shipments").select("awb").eq("state", "booked").not("awb", "is", null).or("status_id.is.null,status_id.not.in.(7,10,12,14,23,24,25,26,44)").order("updated_at").limit(again ? 4 : 8);
     for (const s of moving ?? []) {
       try { const r = await askWhere(s.awb!); parcels++; if (r.news && r.order && r.status && statusEmails(r.status)) await sendStatusEmail(r.order, r.status); }
       catch (e) { console.error("Parcel not checked", s.awb, e); break; }
@@ -45,5 +46,5 @@ export async function GET(request: Request) {
     console.error("Nightly job failed", error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-  return Response.json({ expired: expired.data, boxes, report: made ? month : "already saved", alerts: told?.sent ?? 0, parcels, backup: backup ?? "started" });
+  return Response.json({ expired: expired.data, boxes, report: made ? month : "already saved", alerts: told?.sent ?? 0, emails_again: again, parcels, backup: backup ?? "started" });
 }

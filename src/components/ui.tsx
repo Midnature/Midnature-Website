@@ -11,6 +11,12 @@ export const Badge = ({ value, children }: { value: string; children?: ReactNode
   <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TONE[value] ?? "bg-wash text-muted"}`}>{children ?? label(value)}</span>
 );
 
+/** Where an email got to: accepted by the email service, then, if Resend tells us, whether it arrived. */
+export const MailBadge = ({ mail: m }: { mail: { status: string; delivery: string | null } }) => {
+  const [tone, words] = m.status === "failed" ? ["failed", "Not sent"] : m.status === "sending" ? ["pending", "Sending"] : m.delivery === "delivered" ? ["active", "Arrived"] : m.delivery === "delayed" ? ["pending", "Delayed"] : m.delivery === "complained" ? ["failed", "Marked as spam"] : m.delivery ? ["failed", "Didn't arrive"] : ["active", "Sent"];
+  return <Badge value={tone}>{words}</Badge>;
+};
+
 export const PageHead = ({ title, children, back }: { title: string; children?: ReactNode; back?: { href: string; label: string } }) => (
   <div className="mb-6">
     {back && <Link href={back.href} className="link mb-2 inline-block text-sm text-muted">{back.label}</Link>}

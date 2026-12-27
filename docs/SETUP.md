@@ -75,7 +75,7 @@ The Supabase address and publishable key are public by design and are already in
 | `SUPABASE_SECRET_KEY` | As above. Needed |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Step 5 |
 | `SMTP_USER` and `SMTP_PASSWORD`, or `RESEND_API_KEY` | Step 6 |
-| `EMAIL_FROM` | Step 6 |
+| `RESEND_FROM_EMAIL`, `RESEND_WEBHOOK_SECRET` | Step 6 |
 | `SITE_URL` | Only once you have a domain: your address, no slash at the end |
 
 **The live site has no address until you add your domain** (`workers_dev` is `false` in `wrangler.jsonc`), so nothing goes public by accident.
@@ -164,8 +164,11 @@ Sign-up links, password resets, order, payment, shipping, delivery, cancellation
 
    **Leave the existing records alone**: the MX records at `@` (`smtp.secureserver.net`, `mailstore1.secureserver.net`) and the TXT `v=spf1 include:secureserver.net -all` are what bring mail to your inbox.
 3. Press **Verify** in Resend and wait for **Verified**.
-4. Resend > **API Keys** > make one with **Sending access**. Add it in Cloudflare as the Secret `RESEND_API_KEY`. `EMAIL_FROM` isn't needed: it is `MIDNATURE <info@midnature.com>` unless you set it.
-5. Admin > Settings > Email > **Send a test to me**. The list there shows each message and, if one was refused, why.
+4. Resend > **API Keys** > make one with **Sending access**. Add it in Cloudflare as the Secret `RESEND_API_KEY`. `RESEND_FROM_EMAIL` (or the older name `EMAIL_FROM`) says who emails are from: `MIDNATURE <info@midnature.com>`, also when it is empty.
+5. Admin > Settings > Email > **Send a test to me**. The list there shows each message and, if one was refused, why. **Send me a sample of each order email** sends nine marked samples about an order that doesn't exist.
+6. Optional, so the admin shows whether emails arrived: Resend > **Webhooks > Add**, `https://midnature.com/api/resend/webhook`, events `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`. Add its signing secret in Cloudflare as the Secret `RESEND_WEBHOOK_SECRET`.
+
+**What goes out by itself.** After Razorpay confirms a payment: order confirmation and payment receipt to the customer, and a new-order notice to info@midnature.com. Then preparing, packed, on its way, out for delivery, delivered, returned, cancelled and refunded. An order that isn't paid gets no email. Each goes out once, however often its event is repeated, and one that fails is tried again by the nightly job for three days. That is 3 emails for each new order and up to 5 more until it is delivered; Resend's free plan allows 100 a day.
 
 `info@midnature.com` must also be a real mailbox, because customers reply to it.
 

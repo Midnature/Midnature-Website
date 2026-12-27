@@ -3,6 +3,7 @@ import { Tabs } from "../tabs";
 import { ActionForm, Field, Submit } from "@/components/form";
 import { Empty, PageHead, Panel } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { emailReady } from "@/lib/email";
 import { must } from "@/lib/must";
 import { DAY_NAMES } from "@/lib/support/hours";
 
@@ -16,7 +17,7 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
   const form = (f?: F) => <ActionForm action={saveFaq} resetOnOk={!f}>{f && <input type="hidden" name="id" value={f.id} />}<Field label="Question"><input className="field" name="question" required maxLength={300} defaultValue={f?.question ?? q} key={f?.id ?? q} /></Field><Field label="Answer"><textarea className="field" name="answer" rows={3} required maxLength={2000} defaultValue={f?.answer} /></Field><Field label="Other ways people ask (optional)" hint="Separate with commas, in any language: award, prize, इनाम"><input className="field" name="keywords" maxLength={500} defaultValue={f?.keywords} /></Field><div className="flex items-end gap-6"><Field label="Position"><input className="field max-w-24" type="number" name="sort_order" defaultValue={f?.sort_order ?? 0} /></Field><label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="is_active" defaultChecked={f?.is_active ?? true} />In use</label></div><Submit>Save answer</Submit></ActionForm>;
   return (
     <><PageHead title="Chat support" /><Tabs at="Assistant and FAQs" />
-      {!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) && <p role="alert" className="mb-6 rounded-lg bg-warn-wash p-4 text-sm text-warn">Email isn&apos;t connected, so the chat can&apos;t send order codes or email your replies. Add RESEND_API_KEY and EMAIL_FROM.</p>}
+      {!emailReady() && <p role="alert" className="mb-6 rounded-lg bg-warn-wash p-4 text-sm text-warn">Email isn&apos;t connected, so the chat can&apos;t send order codes or email your replies. Add RESEND_API_KEY in Cloudflare.</p>}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Panel title="Assistant"><ActionForm action={saveAssistant}><div className="space-y-3">{check("chat_enabled", a.chat_enabled, "Show chat on the website", "Off removes the chat button everywhere")}{check("assistant_enabled", a.assistant_enabled, "Let the assistant answer", "Off keeps links, order tracking and your team")}{check("guide_enabled", a.guide_enabled, "Ask before recommending", "It asks about use and taste first. Off suggests products straight away")}{check("nudge_enabled", a.nudge_enabled, "Offer help while people shop", "One small message a visit on product, cart and checkout pages")}{check("human_enabled", a.human_enabled, "Offer a person", "Off sends people to the contact page instead")}</div>
           <Field label="Welcome message"><textarea className="field" name="welcome" rows={5} required defaultValue={a.welcome} /></Field>

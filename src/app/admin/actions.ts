@@ -7,9 +7,9 @@ import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { bucketPath } from "@/lib/bucket-path";
 import { contrast } from "@/lib/contrast";
-import { emailBy, emailFrom, sendEmail } from "@/lib/email";
+import { emailBy, emailFrom, sendEmail, sendEmails } from "@/lib/email";
 import { tellWaiting } from "@/lib/notify";
-import { sendRefundEmail, sendStatusEmail, statusEmails } from "@/lib/order-email";
+import { sampleEmails, sendRefundEmail, sendStatusEmail, statusEmails } from "@/lib/order-email";
 import { toPaise } from "@/lib/format";
 import { RazorpayError, createRefund, listRefunds, type RazorpayRefund } from "@/lib/razorpay";
 import { dbMessage, type FormState } from "@/lib/server-utils";
@@ -176,6 +176,15 @@ export async function testEmail(): Promise<FormState> {
   const ok = await sendEmail({ kind: "test", to: user.email!, subject: "MIDNATURE email is working", text: `Hello,\n\nThis is a test from your website. It was sent from ${emailFrom()}.\n\nMIDNATURE` });
   revalidatePath("/admin/settings");
   return ok ? { ok: `Accepted for ${user.email}. Check that it arrives, and look in spam too.`, at: Date.now() } : { error: "It wasn't sent. The reason is in the list below." };
+}
+
+/** One of each order email, about an order that doesn't exist. To the admin's own address only. */
+export async function sampleEmail(): Promise<FormState> {
+  const { user } = await requireAdmin();
+  if (!emailBy()) return { error: "No email service is connected yet, so nothing was sent." };
+  const done = await sendEmails(sampleEmails(user.email!)), n = done.filter(Boolean).length;
+  revalidatePath("/admin/settings");
+  return n === done.length ? { ok: `${n} samples accepted for ${user.email}`, at: Date.now() } : { error: "They weren't sent. The reason is in the list below." };
 }
 
 // ------------------------------------------------------------ products

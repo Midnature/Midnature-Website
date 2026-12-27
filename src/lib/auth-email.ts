@@ -1,4 +1,5 @@
 import "server-only";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { sendEmail } from "@/lib/email";
 import { siteUrl } from "@/lib/env";
 import { withinLimit } from "@/lib/server-utils";
@@ -28,6 +29,9 @@ export async function sendRecoveryLink(email: string): Promise<Sent> {
   if (error) { if (error.code !== "user_not_found") console.error("Reset link not made", error.code, error.message); return "exists"; }
   return (await sendEmail({ kind: "password-reset", to: email, subject: "Reset your MIDNATURE password", text: `Hello,\n\nChoose a new password for your MIDNATURE account here:\n${link(data.properties.hashed_token, "recovery", "/reset-password")}\n\nThe link works once and runs out soon. If you didn't ask for it, ignore this email: your password stays as it is.\n\nMIDNATURE` })) ? "sent" : "failed";
 }
+/** So a change nobody asked for doesn't go unseen. */
+export const sendPasswordChanged = (email: string) => sendEmail({ kind: "password-changed", to: email, subject: "Your MIDNATURE password was changed", text: `Hello,\n\nThe password for your MIDNATURE account has just been changed.\n\nIf that was you, there is nothing to do. If it wasn't, reset your password now and reply to this email:\n${siteUrl()}/forgot-password\n\nMIDNATURE`, replyTo: SUPPORT_EMAIL });
+
 /** At most 4 of these emails an hour to one address, whoever asks. */
 async function emailRoom(email: string) {
   const { data } = await serviceClient().rpc("hit_rate_limit", { p_key: `auth-email:${email.toLowerCase()}`, p_max: 4, p_window_seconds: 3600 });

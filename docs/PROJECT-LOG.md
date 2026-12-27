@@ -74,8 +74,12 @@ Database change: `20261227000300_harvest_club.sql`. To go back: commit `ae4fd17`
 
 midnature.com is the shop's home; the other three lead to it, because carts and sign-ins belong to one address. The Cloudflare ordering lock is open for the live site. Test keys work only for a signed-in admin there. Phones get one size list on product pages. To go back: commit `4daf23a`.
 
+## Emails (27 December 2026)
+
+Order emails now show products, prices, address, payment and tracking (`src/lib/email-design.ts`, `src/lib/order-email.ts`). `email_log` is the record that makes each go out once; before, that record cleared itself after a day. Migration `20261227000400_email_once.sql` only adds columns and three functions. To go back: commit `c602092`; the migration can stay.
+
 ## Tests
 
-Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 227 database rules, the backup and restore cycle, types and lint.
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 235 database rules, the backup and restore cycle, types and lint.
 
 Run by hand in a browser against an isolated copy with invented records: orders, payments, courier bookings and emails with stand-ins for Razorpay, Shiprocket and Resend, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.

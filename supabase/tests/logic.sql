@@ -419,6 +419,21 @@ select pg_temp.fails($q$insert into public.product_alerts (product_id, email, ph
 select pg_temp.act('00000000-0000-0000-0000-00000000000b');
 select pg_temp.ok((select count(*) = 0 from public.product_alerts) and (select count(*) = 0 from public.email_log), 'customers cannot read subscribers or the email log');
 
+-- ---- emails go out once
+select pg_temp.server();
+select pg_temp.ok((select count(*) = 2 from public.claim_emails('[{"n":0,"key":"order:x:shipped","kind":"t","recipient":"a@b.in","subject":"s"},{"n":1,"kind":"t","recipient":"a@b.in","subject":"s"}]')), 'two emails may go');
+select pg_temp.ok((select count(*) = 0 from public.claim_emails('[{"n":0,"key":"order:x:shipped","kind":"t","recipient":"a@b.in","subject":"s"}]')), 'not again while it is being sent');
+select public.finish_emails(jsonb_build_array(jsonb_build_object('id', (select id from public.email_log where dedupe_key = 'order:x:shipped'), 'status', 'sent', 'provider_id', 'p1')));
+select pg_temp.ok((select count(*) = 0 from public.claim_emails('[{"n":0,"key":"order:x:shipped","kind":"t","recipient":"a@b.in","subject":"s"}]')), 'nor once it is sent');
+update public.email_log set status = 'failed' where dedupe_key = 'order:x:shipped';
+select pg_temp.ok((select array_agg(k) @> array['order:x:shipped'] from public.emails_owed(50) k), 'a failed one is owed');
+select pg_temp.ok((select count(*) = 1 from public.claim_emails('[{"n":0,"key":"order:x:shipped","kind":"t","recipient":"a@b.in","subject":"s"}]')), 'and may be tried again');
+update public.email_log set status = 'failed', attempts = 6 where dedupe_key = 'order:x:shipped';
+select pg_temp.ok((select count(*) = 0 from public.claim_emails('[{"n":0,"key":"order:x:shipped","kind":"t","recipient":"a@b.in","subject":"s"}]')), 'but not for ever');
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$select public.claim_emails('[]')$q$, 'a customer claims emails', 'denied');
+select pg_temp.fails($q$select public.emails_owed(5)$q$, 'a customer reads owed emails', 'denied');
+
 -- ---- reviews
 select pg_temp.server();
 create temp table rv as select o.id, i.product_id from public.orders o join public.order_items i on i.order_id = o.id where i.quantity > i.refunded_quantity and i.product_id is not null and o.razorpay_order_id = 'order_T1' limit 1;

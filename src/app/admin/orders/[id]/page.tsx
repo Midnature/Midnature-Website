@@ -8,7 +8,7 @@ import { shiprocketReady } from "@/lib/shiprocket";
 import { PrintButton } from "@/components/admin/print";
 import { ActionForm, Field, Submit } from "@/components/form";
 import { OrderSummary, Timeline, Tracking } from "@/components/order-parts";
-import { Badge, PageHead, Panel } from "@/components/ui";
+import { Badge, MailBadge, PageHead, Panel } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime, fromPaise, label, method, rupees } from "@/lib/format";
 import type { Doc } from "@/lib/types";
@@ -19,9 +19,10 @@ type Refund = { id: string; amount_paise: number; method: string; status: string
 export default async function Order({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase: db } = await requireAdmin();
-  const { data: o } = await db.from("orders").select("*, order_items(*, variant:product_variants(weight_grams)), order_events(*), shipments(*), payments(*), refunds(*), documents(id, kind, number, status, issued_at, total_paise)").eq("id", id).maybeSingle();
+  const { data: o } = await db.from("orders").select("*, order_items(*, variant:product_variants(weight_grams)), order_events(*), shipments(*), payments(*), refunds(*), documents(id, kind, number, status, issued_at, total_paise), email_log(id, at, kind, recipient, status, detail, delivery)").eq("id", id).maybeSingle();
   if (!o) notFound();
   const items: Item[] = o.order_items, refunds: Refund[] = o.refunds, docs: Doc[] = o.documents.sort((a: Doc, b: Doc) => (a.issued_at < b.issued_at ? -1 : 1));
+  const mails: { id: number; at: string; kind: string; recipient: string; status: string; detail: string | null; delivery: string | null }[] = o.email_log.sort((x: { id: number }, y: { id: number }) => x.id - y.id);
   const a = o.shipping_address, left = o.total_paise - o.refunded_paise;
   const active = ["confirmed", "processing", "packed", "shipped", "out_for_delivery", "on_hold"].includes(o.status);
   const refundable = ["paid", "partially_refunded"].includes(o.payment_status) && left > 0;
@@ -81,6 +82,7 @@ export default async function Order({ params }: { params: Promise<{ id: string }
             {o.payments.map((p: { id: string; amount_paise: number; method: string; reference: string | null; received_at: string; fee_paise: number }) => <li key={p.id}><p className="font-medium text-good">{rupees(p.amount_paise)} received</p><p className="text-muted">{method(p.method)}{p.reference && `, ${p.reference}`}, {dateTime(p.received_at)}{p.fee_paise > 0 && `, fee ${rupees(p.fee_paise)}`}</p></li>)}
             {refunds.map((r) => <li key={r.id}><p className="font-medium text-bad">{rupees(r.amount_paise)} refund <Badge value={r.status} /></p><p className="text-muted">{method(r.method)}{r.reference && `, ${r.reference}`}, {r.reason}{r.failure && `. ${r.failure}`}</p>{r.status === "pending" && r.method === "razorpay" && <ActionForm action={checkRefund} className="mt-2 space-y-2"><input type="hidden" name="id" value={r.id} /><Submit className="btn-plain">Check with Razorpay</Submit></ActionForm>}</li>)}
             {!o.payments.length && !refunds.length && <li className="text-muted">Nothing received yet. {method(o.payment_method)}.</li>}</ul></Panel>
+          {mails.length > 0 && <Panel title="Emails"><ul className="space-y-3 text-sm">{mails.map((m) => <li key={m.id} className="flex items-start justify-between gap-3"><span className="min-w-0 break-words">{m.kind === "admin-order" ? "Notice to you" : m.kind === "order" ? "Order confirmation" : label(m.kind.replace(/^order-/, "").replace(/-/g, " "))}<span className="block text-xs text-muted">{m.recipient}, {dateTime(m.at)}{m.detail && `. ${m.detail}`}</span></span><MailBadge mail={m} /></li>)}</ul></Panel>}
           <Panel title="History"><div className="space-y-4"><Tracking order={o} /><Timeline events={o.order_events.sort((x: { id: number }, y: { id: number }) => x.id - y.id)} /></div></Panel>
         </div>
       </div>

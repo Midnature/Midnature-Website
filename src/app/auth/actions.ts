@@ -1,8 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { safeNext } from "@/lib/auth";
-import { sendRecoveryLink, sendSignupLink } from "@/lib/auth-email";
+import { sendPasswordChanged, sendRecoveryLink, sendSignupLink } from "@/lib/auth-email";
 import { emailReady } from "@/lib/email";
 import { siteUrl } from "@/lib/env";
 import { userClient } from "@/lib/supabase/server";
@@ -69,8 +70,10 @@ export async function forgot(_: FormState, f: FormData): Promise<FormState> {
 export async function resetPassword(_: FormState, f: FormData): Promise<FormState> {
   const p = password.safeParse(f.get("password"));
   if (!p.success) return { error: p.error.issues[0].message };
-  const { error } = await (await userClient()).auth.updateUser({ password: p.data });
+  const { data, error } = await (await userClient()).auth.updateUser({ password: p.data });
   if (error) return { error: error.code === "same_password" ? "Choose a password you haven't used here before." : "The reset link has expired. Ask for a new one." };
+  const to = data.user?.email;
+  if (to) after(() => sendPasswordChanged(to));
   redirect("/account");
 }
 
