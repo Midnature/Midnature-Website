@@ -3,7 +3,10 @@ import { headers } from "next/headers";
 import { CheckoutForm } from "@/components/checkout-form";
 import { Page, Title } from "@/components/page";
 import { getUser } from "@/lib/auth";
-import { orderingAllowedHere } from "@/lib/ordering";
+import { getStore } from "@/lib/catalog";
+import { canPayOnline } from "@/lib/checkout";
+import { NO_PAYMENT_MESSAGE, PREVIEW_MESSAGE } from "@/lib/preview-message";
+import { orderingAllowedHere, orderingOpen } from "@/lib/ordering";
 import { publicClient } from "@/lib/supabase/public";
 import { userClient } from "@/lib/supabase/server";
 
@@ -21,10 +24,10 @@ async function sampleItems() {
 export default async function Checkout() {
   const user = await getUser();
   const db = await userClient();
-  const [profile, addresses, tryItems] = await Promise.all([
+  const [profile, addresses, tryItems, open, pays, { settings }] = await Promise.all([
     user ? db.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle() : null,
     user ? db.from("addresses").select("*").eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at") : null,
-    sampleItems(),
+    sampleItems(), orderingOpen(), canPayOnline(), getStore(),
   ]);
-  return <Page><Title>Checkout</Title><CheckoutForm email={user?.email ?? null} name={profile?.data?.full_name ?? null} phone={profile?.data?.phone ?? null} saved={addresses?.data ?? []} tryItems={tryItems} /></Page>;
+  return <Page><Title>Checkout</Title><CheckoutForm email={user?.email ?? null} name={profile?.data?.full_name ?? null} phone={profile?.data?.phone ?? null} saved={addresses?.data ?? []} tryItems={tryItems} note={!open ? PREVIEW_MESSAGE : !pays && !settings.cod_enabled ? NO_PAYMENT_MESSAGE : null} /></Page>;
 }

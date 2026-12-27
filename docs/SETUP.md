@@ -188,10 +188,10 @@ The Worker can only answer on a domain whose DNS is at Cloudflare. Moving it is 
 2. **Check before going on** that both MX records, the SPF record and the Resend records are in the list. Email stops if they're missing. The two A records (`15.197.148.33`, `3.33.130.190`) are GoDaddy's parking page.
 3. GoDaddy > midnature.com > **Nameservers > Change**: enter the two Cloudflare gives you.
 4. When Cloudflare says **Active**: the Worker > **Settings > Domains & Routes > Add > Custom domain**: `midnature.com`, and again for `www.midnature.com`.
-5. Add the Production variable `SITE_URL` = `https://midnature.com`. In Supabase, put the same address in Authentication > URL Configuration.
+5. `SITE_URL` in `wrangler.jsonc` is `https://midnature.com`: the shop's one home. www.midnature.com, midnature.in and www.midnature.in lead to the same page there. In Supabase, put the same address in Authentication > URL Configuration.
 6. Update the addresses in Razorpay's and Shiprocket's webhooks.
 
-Until then the live site is at `https://midnature-website.midnatureadmin.workers.dev`, and is kept out of search engines.
+All four domains were connected on 27 December 2026. `https://midnature-website.midnatureadmin.workers.dev` still works for checks, and is kept out of search engines.
 
 ## 7. Fill in the admin
 
@@ -216,13 +216,24 @@ Follow [BACKUPS.md](BACKUPS.md). Supabase's free plan keeps no backups of its ow
 
 ## Opening the shop for orders
 
-Ordering is locked in two places, and both start shut. While either is shut, customers can go through checkout as far as
-the review screen, and every attempt to place an order is refused, including one sent straight to the server.
+Ordering has two locks, and both must be open:
 
-1. **Cloudflare**: the Worker needs `ORDERING_ENABLED` set to `true` (a plain variable, under Production only). Leave it out
-   of Previews, so test addresses stay locked after the shop opens.
+1. **Cloudflare**: `ORDERING_ENABLED` in `wrangler.jsonc`. It is `true` for the live site and `false` for previews.
 2. **Database**: in Supabase, SQL Editor, run `update private.ordering set is_open = true, changed_at = now();`.
-   No key, no sign-in and no admin page can do this. To shut the shop at once, run the same with `false`.
+   No key, no sign-in and no admin page can do this. **To shut the shop at once**, run the same with `false`.
 
-Do this only at launch, after payments, email, stock and backups are ready. Razorpay also needs its own keys. Cash on
+Open locks don't take money by themselves. What customers can do depends on the Razorpay keys:
+
+| Keys in Production | Customers | You, signed in as an admin |
+| --- | --- | --- |
+| None | Told that payment isn't switched on yet | The same |
+| Test (`rzp_test_…`) | The same as with none | Can make a test payment, marked TEST MODE |
+| Live (`rzp_live_…`) | Can order and pay | Can order and pay |
+
+**To test before going live:** add the test keys and the test webhook secret, sign in as the admin, buy a jar that is in
+stock, check the order in Admin > Orders, then cancel it so the jar comes back. Then replace all three with the live ones.
+
+`https://midnature.com/api/status` shows what is switched on, without showing any key.
+
+Cash on
 delivery needs its switch in Admin > Settings, and is offered only to active Harvest Club members with a confirmed email.

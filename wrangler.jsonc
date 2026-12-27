@@ -12,17 +12,18 @@
   // 1 am India time: frees unpaid orders, places club deliveries that are due, saves last month's report.
   "triggers": { "crons": ["30 19 * * *"] },
   "observability": { "enabled": true },
-  // The live site's own workers.dev address, until midnature.com is connected. It is kept out of search engines.
+  // A second address for the live site, for checks. It is kept out of search engines.
   "workers_dev": true,
-  // Not secret. Tells the code which site it is running as; previews say so below.
-  "vars": { "DEPLOYMENT": "production" },
+  // Not secrets. DEPLOYMENT tells the code which site it is; previews say so below. SITE_URL is the shop's one home:
+  // the other domains lead there. ORDERING_ENABLED is the first of the two ordering locks (the other is in the database).
+  "vars": { "DEPLOYMENT": "production", "SITE_URL": "https://midnature.com", "ORDERING_ENABLED": "true" },
   "preview_urls": true,
   // Values typed in the Cloudflare dashboard survive a deploy.
   "keep_vars": true,
   // Test addresses for branches other than main. They don't share the live site's secrets or its nightly clock:
   // give them their own under Settings > Variables and secrets > Previews Base.
   "previews": {
-    "vars": { "DEPLOYMENT": "preview" },
+    "vars": { "DEPLOYMENT": "preview", "SITE_URL": "https://launch-midnature-website.midnatureadmin.workers.dev", "ORDERING_ENABLED": "false" },
     "observability": { "enabled": true }
   }
 }

@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { stateName } from "@/lib/states";
 import { serviceClient } from "@/lib/supabase/service";
-import { razorpayReady } from "@/lib/razorpay";
+import { isAdmin } from "@/lib/auth";
+import { razorpayMode } from "@/lib/razorpay";
 import type { Quote } from "@/lib/types";
 
 export const itemsSchema = z.array(z.object({ variant_id: z.uuid(), quantity: z.number().int().min(1).max(20) })).max(40);
@@ -38,10 +39,16 @@ export function fieldErrors(e: z.ZodError) {
 
 export const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again";
 
+/** Real keys: everyone. Test keys take no money, so on the live site only an admin, signed in, can use them. */
+export async function canPayOnline() {
+  const mode = razorpayMode();
+  return mode === "live" || (mode === "test" && (process.env.DEPLOYMENT !== "production" || (await isAdmin())));
+}
+
 export async function quote(items: z.infer<typeof itemsSchema>, coupon: string | null, who: { user?: string; email?: string; phone?: string; state?: string } = {}) {
   const { data, error } = await serviceClient().rpc("quote_cart", {
     p_items: items, p_coupon: coupon, p_user: who.user ?? null, p_email: who.email || null, p_phone: who.phone || null, p_state: who.state || null,
   });
   if (error) throw new Error(error.message);
-  return { ...(data as Quote), online_enabled: razorpayReady() };
+  return { ...(data as Quote), online_enabled: await canPayOnline() };
 }

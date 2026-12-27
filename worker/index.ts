@@ -65,6 +65,14 @@ export class ShopPages extends WorkerEntrypoint<Env> {
   async clear() { return (this.ctx as unknown as { cache?: { purge(o: { tags: string[] }): Promise<unknown> } }).cache?.purge({ tags: ["shop"] }); }
 }
 
+/** The shop has one home, SITE_URL. Carts and sign-ins belong to one address, and emailed links go there, so visitors who
+    come by www or .in are sent to the same page at home. Calls from Razorpay and Shiprocket (/api) work at any address. */
+function homeFor(request: Request, url: URL, env: Env): string | null {
+  if (!env.SITE_URL || !["GET", "HEAD"].includes(request.method) || url.pathname.startsWith("/api/") || !/(^|\.)midnature\.(com|in)$/.test(url.hostname)) return null;
+  const home = new URL(env.SITE_URL);
+  return url.hostname === home.hostname ? null : home.origin + url.pathname + url.search;
+}
+
 const clearShop = (ctx: ExecutionContext) => ctx.exports.ShopPages.clear().then(() => console.log("Kept shop pages cleared"), (e) => console.error("Kept pages not cleared", e));
 
 const settings = (env: Env) => ({ base: env.NEXT_PUBLIC_SUPABASE_URL ?? built.NEXT_PUBLIC_SUPABASE_URL, key: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? built.NEXT_PUBLIC_SUPABASE_ANON_KEY, secret: env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY });
@@ -124,6 +132,8 @@ const worker = {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/cron")) return new Response("Not found", { status: 404 }); // only the clock below may run it
     if (!env.SITE_URL) process.env.SITE_URL ??= url.origin;
+    const home = homeFor(request, url, env);
+    if (home) return new Response(null, { status: 302, headers: { location: home, "cache-control": "private, no-store" } });
 
     if (url.pathname === "/api/chat/news" || url.pathname === "/api/admin/chats/news") return chatNews(request, url, env);
 

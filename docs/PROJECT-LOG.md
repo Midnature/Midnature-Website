@@ -70,6 +70,10 @@ One yearly membership, paid once with Razorpay. It starts only while a verified 
 
 Database change: `20261227000300_harvest_club.sql`. To go back: commit `ae4fd17` runs on the changed database.
 
+## Four domains and ordering (27 December 2026)
+
+midnature.com is the shop's home; the other three lead to it, because carts and sign-ins belong to one address. The Cloudflare ordering lock is open for the live site. Test keys work only for a signed-in admin there. Phones get one size list on product pages. To go back: commit `4daf23a`.
+
 ## Tests
 
 Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 227 database rules, the backup and restore cycle, types and lint.

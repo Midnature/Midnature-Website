@@ -9,7 +9,7 @@ import Link from "@/components/link";
 import { pay } from "@/components/razorpay";
 import { cartActions, useQuote } from "@/lib/cart";
 import { rupees } from "@/lib/format";
-import { PREVIEW_MESSAGE } from "@/lib/preview-message";
+import { NO_PAYMENT_MESSAGE, PREVIEW_MESSAGE } from "@/lib/preview-message";
 import { STATES } from "@/lib/states";
 import type { Address, Quote } from "@/lib/types";
 
@@ -34,7 +34,7 @@ const Steps = ({ at }: { at: 1 | 2 }) => (
 const Card = ({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) => (
   <section className="card p-5 sm:p-6"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="display text-xl">{title}</h2>{action}</div>{children}</section>
 );
-const PreviewNote = () => <p role="note" className="flex items-start gap-3 rounded-2xl border border-gold bg-gold-wash p-4 font-semibold"><Lock aria-hidden size={19} className="mt-0.5 shrink-0 text-honey" />{PREVIEW_MESSAGE}</p>;
+const PreviewNote = ({ text }: { text: string }) => <p role="note" className="flex items-start gap-3 rounded-2xl border border-gold bg-gold-wash p-4 font-semibold"><Lock aria-hidden size={19} className="mt-0.5 shrink-0 text-honey" />{text}</p>;
 
 function Items({ q }: { q: Quote }) {
   return (
@@ -53,7 +53,7 @@ function Items({ q }: { q: Quote }) {
   );
 }
 
-export function CheckoutForm({ email: known, name, phone, saved, tryItems }: { email: string | null; name: string | null; phone: string | null; saved: Saved[]; tryItems: string[] }) {
+export function CheckoutForm({ email: known, name, phone, saved, tryItems, note }: { email: string | null; name: string | null; phone: string | null; saved: Saved[]; tryItems: string[]; note: string | null }) {
   const router = useRouter();
   const [d, setD] = useState<Details>(() => ({ ...BLANK, ...(saved[0] ? pick(saved[0]) : { full_name: name ?? "", phone: phone ?? "" }), email: known ?? "" }));
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -131,6 +131,7 @@ export function CheckoutForm({ email: known, name, phone, saved, tryItems }: { e
     const r = review, c = r.customer;
     const method = chosen ?? (r.methods.online ? "razorpay" : "cod");
     const ready = r.open && (r.methods.online || r.methods.cod) && !r.quote.problems.length && !r.quote.coupon_error;
+    const closed = !r.open ? PREVIEW_MESSAGE : !r.methods.online && !r.methods.cod ? NO_PAYMENT_MESSAGE : null;
     const option = (value: "razorpay" | "cod", title: string, text: string, on: boolean, why: string) => (
       <label className={`flex gap-3 rounded-xl border border-line p-4 ${on ? "has-checked:border-gold has-checked:bg-gold-wash/50" : "bg-wash text-muted"}`}>
         <input type="radio" name="method" className="mt-1" disabled={!on} checked={on && method === value} onChange={() => setChosen(value)} /><span><span className="font-semibold">{title}</span><span className="block text-sm">{on ? text : why}</span></span>
@@ -141,7 +142,7 @@ export function CheckoutForm({ email: known, name, phone, saved, tryItems }: { e
         <Steps at={2} />
         <div className="grid gap-5 lg:grid-cols-[1fr_24rem] lg:gap-10">
           <div className="min-w-0 space-y-5">
-            {!r.open && <PreviewNote />}
+            {closed && <PreviewNote text={closed} />}
             <h2 className="sr-only">Review your order</h2>
             <Card title="Contact and delivery" action={<button className="link text-sm" onClick={() => show(null)}>Edit<span className="sr-only"> contact and delivery</span></button>}>
               <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -165,9 +166,9 @@ export function CheckoutForm({ email: known, name, phone, saved, tryItems }: { e
             {r.quote.coupon_error && <p role="alert" className="text-sm text-bad">{r.quote.coupon_error}. <button type="button" className="link" onClick={() => { cartActions.setCoupon(null); show(null); }}>Remove code</button></p>}
             {r.quote.problems.length > 0 && <p role="alert" className="text-sm text-bad">Something in your cart isn&apos;t available, so it couldn&apos;t be ordered as it is.</p>}
             {error && <p role="alert" className="rounded-md bg-bad-wash p-3 text-sm text-bad">{error}</p>}
-            {r.open
+            {!closed
               ? <button className="pill-gold w-full" disabled={!ready || busy} onClick={() => place(r, method)}>{busy ? "Working…" : method === "cod" ? "Place order" : `Pay ${rupees(r.quote.total)}`}</button>
-              : <><button className="pill-gold w-full" disabled aria-describedby="why-closed"><Lock aria-hidden size={16} />Place order</button><p id="why-closed" className="text-center text-sm text-muted">{PREVIEW_MESSAGE}</p></>}
+              : <><button className="pill-gold w-full" disabled aria-describedby="why-closed"><Lock aria-hidden size={16} />Place order</button><p id="why-closed" className="text-center text-sm text-muted">{closed}</p></>}
             <button className="link mx-auto flex items-center gap-1 text-sm" onClick={() => show(null)}><ChevronLeft aria-hidden size={15} />Back to details</button>
           </aside>
         </div>
@@ -223,7 +224,7 @@ export function CheckoutForm({ email: known, name, phone, saved, tryItems }: { e
           <Totals q={q} />
           {(error || quoteError) && <p role="alert" className="rounded-md bg-bad-wash p-3 text-sm text-bad">{error ?? quoteError}</p>}
           <button type="submit" className="pill-gold w-full" disabled={busy}><MapPin aria-hidden size={16} />{busy ? "Checking…" : "Review your order"}</button>
-          <p className="text-center text-sm text-muted">You&apos;ll see everything once more. {PREVIEW_MESSAGE}</p>
+          <p className="text-center text-sm text-muted">You&apos;ll see everything once more{note ? `. ${note}` : " before you pay."}</p>
         </aside>
       </form>
     </div>

@@ -2,11 +2,11 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { checkoutSchema, firstIssue } from "@/lib/checkout";
+import { canPayOnline, checkoutSchema, firstIssue } from "@/lib/checkout";
 import { rememberOrder } from "@/lib/order-access";
 import { sendOrderEmail } from "@/lib/order-email";
 import { orderingAllowedHere, orderingClosed, orderingOpen } from "@/lib/ordering";
-import { createRazorpayOrder, razorpayMode, razorpayReady } from "@/lib/razorpay";
+import { createRazorpayOrder, razorpayMode } from "@/lib/razorpay";
 import { withinLimit } from "@/lib/server-utils";
 import { serviceClient } from "@/lib/supabase/service";
 
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: firstIssue(parsed.error) }, { status: 400 });
   const d = parsed.data;
-  if (d.method === "razorpay" && !razorpayReady()) return Response.json({ error: "Online payment isn't available yet" }, { status: 503 });
+  if (d.method === "razorpay" && !(await canPayOnline())) return Response.json({ error: "Online payment isn't available yet" }, { status: 503 });
   try {
     if (!(await withinLimit("checkout", 12, 600))) return Response.json({ error: "Too many attempts. Wait a few minutes and try again." }, { status: 429 });
     if (!(await orderingOpen())) return orderingClosed();

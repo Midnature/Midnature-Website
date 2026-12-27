@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { firstIssue } from "@/lib/checkout";
+import { canPayOnline, firstIssue } from "@/lib/checkout";
 import { orderingAllowedHere, orderingClosed, orderingOpen } from "@/lib/ordering";
-import { createRazorpayOrder, razorpayMode, razorpayReady } from "@/lib/razorpay";
+import { createRazorpayOrder, razorpayMode } from "@/lib/razorpay";
 import { withinLimit } from "@/lib/server-utils";
 import { stateName } from "@/lib/states";
 import { serviceClient } from "@/lib/supabase/service";
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: firstIssue(parsed.error) }, { status: 400 });
   const d = parsed.data, phone = phoneRule.safeParse(d.phone);
   if (!phone.success) return Response.json({ error: firstIssue(phone.error) }, { status: 400 });
-  if (!razorpayReady()) return Response.json({ error: "Online payment isn't available yet" }, { status: 503 });
+  if (!(await canPayOnline())) return Response.json({ error: "Online payment isn't available yet" }, { status: 503 });
   try {
     if (!(await withinLimit("club", 12, 3600))) return Response.json({ error: "Too many tries. Wait a while and try again." }, { status: 429 });
     if (!(await orderingOpen())) return orderingClosed();
