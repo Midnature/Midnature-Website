@@ -11,6 +11,7 @@ import { OrderSummary, Tracking, statusLabel } from "@/components/order-parts";
 import { PayAgain } from "@/components/pay-again";
 import { ReviewForms } from "@/components/review-form";
 import { BillButtons } from "@/components/track-form";
+import { SUPPORT_EMAIL, mailto } from "@/lib/contact";
 import { date, method } from "@/lib/format";
 import { mayOpenBill, passOpens } from "@/lib/order-access";
 import { serviceClient } from "@/lib/supabase/service";
@@ -46,6 +47,8 @@ export default async function OrderPlaced({ params, searchParams }: { params: Pr
       {o.status === "confirmed" && <p className="mb-6 flex items-start gap-3"><CircleCheck aria-hidden className="mt-0.5 shrink-0 text-good" /><span>Thank you. Keep the order number: with it and your phone number you can <Link href="/track" className="link">track the order</Link> any time.</span></p>}
       <Tracking order={o} />
       <OrderSummary items={o.order_items} order={o} />
+      {o.is_test && <p className="mt-4 rounded-lg bg-warn-wash p-3 text-sm">Test payment: no money was taken, and nothing will be sent.</p>}
+      <p className="mt-6 border-t border-line pt-4 text-sm text-muted">Something not right? <a className="link" href={mailto(SUPPORT_EMAIL, `Help with order ${o.order_number}`)}>Email {SUPPORT_EMAIL}</a></p>
       {invoice && (
         <section className="mt-6 border-t border-line pt-6"><h2 className="display mb-3 text-lg">Your bill</h2>
           {mine ? <BillButtons order={o.id} pass={passOpens(o.id, k) ? k : null} /> : (

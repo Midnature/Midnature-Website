@@ -2,12 +2,13 @@
 import { newsMark } from "@/lib/news";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import * as m from "framer-motion/m";
-import { Headset, Minus, SendHorizontal, Tag, ThumbsDown, ThumbsUp, Truck } from "lucide-react";
+import { Headset, Mail, Minus, SendHorizontal, Tag, ThumbsDown, ThumbsUp, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Drawing } from "@/components/drawing";
+import { mailto } from "@/lib/contact";
 import { cartActions, useCart } from "@/lib/cart";
 import { date, dateTime, rupees } from "@/lib/format";
 import type { Card, ChatState, OrderCard } from "@/lib/support/types";
@@ -80,7 +81,7 @@ const Handoff = ({ state, reason, refresh }: { state: ChatState; reason?: string
   </MiniForm>
 );
 
-export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudge: boolean }) {
+export function ChatWidget({ welcome, nudge: mayNudge, email }: { welcome: string; nudge: boolean; email: string }) {
   const path = usePathname();
   const cart = useCart();
   const [open, setOpen] = useState(false);
@@ -161,6 +162,7 @@ export function ChatWidget({ welcome, nudge: mayNudge }: { welcome: string; nudg
           <m.section role="dialog" aria-label="Chat with MIHI, MIDNATURE's shopping assistant" onKeyDown={(e) => { if (e.key === "Escape") show(false); }} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.3, ease: [0.22, 0.8, 0.3, 1] }}
             className="fixed z-50 flex flex-col overflow-hidden border-gold bg-cream shadow-2xl max-sm:inset-0 sm:right-4 sm:bottom-4 sm:h-[min(42rem,calc(100dvh-2rem))] sm:w-[25rem] sm:rounded-3xl sm:border">
             <header className="forest flex items-center gap-3 px-4 py-3 text-white"><span className="relative size-11 shrink-0 overflow-hidden rounded-full border border-gold/60 bg-gold-wash"><Image src="/images/mihi-face.jpg" alt="" fill sizes="44px" className="object-cover" /></span><div className="flex-1"><p className="font-serif text-lg leading-tight font-bold">{status === "human" ? "MIDNATURE team" : "MIHI"}</p><p className="text-xs text-white/80">{status === "human" ? "A person from our team is helping" : status === "waiting" ? "Waiting for our team" : "MIDNATURE's automated shopping assistant"}</p></div><button onClick={() => show(false)} aria-label="Minimise chat" className="rounded-full p-2 hover:bg-white/15"><Minus aria-hidden /></button></header>
+            <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 border-b border-line bg-white px-4 py-2 text-xs"><a className="link inline-flex items-center gap-1.5" href={mailto(email, "Question for MIDNATURE")}><Mail aria-hidden size={14} className="text-honey" />{email}</a><a className="link" href={mailto(email, "Help with my order", "Order number: \nWhat went wrong: ")}>Problem with an order?</a></p>
             <div ref={log} role="log" aria-live="polite" className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
               <div className="max-w-[88%] rounded-2xl rounded-tl-sm bg-white p-4 whitespace-pre-line shadow-sm">{welcome}</div>
               {messages.map((m, i) => { const live = i === messages.length - 1 && !pending; return (

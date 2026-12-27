@@ -28,7 +28,7 @@ For a new project you can use the Supabase command line instead: `npx supabase l
 - Site URL: your address, for example `https://midnature.in`
 - Redirect URLs: add `https://midnature.in/**` and `http://localhost:3000/**`
 
-**Authentication > Emails > SMTP Settings:** connect an email service (Resend, Zoho, Amazon SES and similar all work). Supabase's built-in sender is for testing and only sends a few emails an hour, so real customers would miss their confirmation and password emails.
+Sign-up and password emails go out through the shop's own email service once step 6 is done. Until then Supabase's built-in sender is used. It is for testing and only sends a few an hour.
 
 **Authentication > Sign In / Providers > Email:** keep "Confirm email" on.
 
@@ -129,30 +129,69 @@ To go back: the same page > cancel. The shop then has the Free plan's limits aga
 
 ## 5. Connect Razorpay
 
-1. In Razorpay, stay in **Test mode** and make API keys. Add both to Cloudflare as secrets.
-2. **Webhooks > Add**: URL `https://your-domain/api/razorpay/webhook`, a secret you make up (the same as `RAZORPAY_WEBHOOK_SECRET`), and these events: `payment.authorized`, `payment.captured`, `order.paid`, `refund.processed`, `refund.failed`.
-3. Set payments to **capture automatically** in Razorpay's settings.
-4. Place a test order, then refund it from the admin.
-5. When that works, switch to **Live mode**, make live keys and a live webhook, and replace all three values.
+All three values go in Cloudflare > Workers & Pages > `midnature-website` > **Settings > Variables and Secrets**, type **Secret**. Never in the code, in chat or in an email. Test keys belong in **Previews Base** only; **Production** gets live keys only.
 
-Without keys, checkout offers only cash on delivery (if you've turned it on).
+| Secret | Where it comes from |
+| --- | --- |
+| `RAZORPAY_KEY_ID` | Razorpay > Account & Settings > API Keys (`rzp_test_…` or `rzp_live_…`) |
+| `RAZORPAY_KEY_SECRET` | Shown once, beside the key |
+| `RAZORPAY_WEBHOOK_SECRET` | A long password you make up, typed the same in Razorpay's webhook and here |
+
+1. **Webhooks > Add**: URL `https://your-domain/api/razorpay/webhook`, your webhook secret, and these events: `payment.authorized`, `payment.captured`, `order.paid`, `refund.processed`, `refund.failed`. Test mode and Live mode each need their own webhook.
+2. Set payments to **capture automatically**.
+3. Admin > Settings shows **TEST MODE** or **LIVE**. Orders paid with test keys are marked as tests, say so to the customer, and can't be shipped.
+4. After adding live keys, make one small real order and refund it from the admin.
+
+An order becomes paid only after the server has checked Razorpay's signature and asked Razorpay about that payment. The browser saying "paid" is never enough, and the same payment can't count twice.
+
+Without keys, checkout offers only cash on delivery (if you've turned it on, and only to members).
 
 ## 6. Connect email
 
-Order confirmations with the invoice link, Notify Me messages, chat order codes and replies all go through one sender. Use **one** of these. Admin > Settings > Email shows which is on, has a **Send a test to me** button, and lists what was sent and what wasn't.
+Sign-up links, password resets, order, payment, shipping, delivery, cancellation and refund emails, Notify Me and chat replies all go out from **info@midnature.com** through Resend. Until a key is there, nothing is sent and Supabase sends its own sign-up and reset emails.
 
-**Your Gmail address (free, about 500 a day, set up in five minutes)**
+1. Make a [Resend](https://resend.com) account > **Domains > Add domain** > `midnature.com`, region **Tokyo (ap-northeast-1)**.
+2. Resend shows the records to add. Copy them exactly; the long key is made for your account and nobody else can know it. Add them where the domain's DNS is managed (now GoDaddy > midnature.com > DNS). They look like this:
 
-1. Sign in to the Google account that should be the sender, and turn on 2-Step Verification: Google Account > Security.
-2. Open **App passwords** (search for it in Google Account), name it "MIDNATURE website" and copy the 16 letters. This isn't your normal password and only sends mail. You can delete it any time.
-3. Cloudflare > the Worker > **Settings > Variables and Secrets**. Add both as **Secret**: `SMTP_USER` (the full Gmail address) and `SMTP_PASSWORD` (the 16 letters). For the preview, add them to the preview's variables too.
-4. Admin > Settings > Email > **Send a test to me**.
+| Type | Name | Value | Priority |
+| --- | --- | --- | --- |
+| TXT | `resend._domainkey` | `p=…` (the long key Resend shows) | |
+| MX | `send` | `feedback-smtp.ap-northeast-1.amazonses.com` | 10 |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` (only if there is none yet) | |
 
-**Resend, once you have your own domain** (messages then come from your brand's address): resend.com > add the domain and its DNS records > API key. Add `RESEND_API_KEY`, and `EMAIL_FROM` such as `MIDNATURE <care@midnature.in>`. If both are present, Gmail is used, so remove the two SMTP ones.
+   Newer Resend accounts may show CNAME records instead. Whatever Resend shows is right.
 
-Then in Admin > Settings, set the support email. Requests from the chat are sent there.
+   **Leave the existing records alone**: the MX records at `@` (`smtp.secureserver.net`, `mailstore1.secureserver.net`) and the TXT `v=spf1 include:secureserver.net -all` are what bring mail to your inbox.
+3. Press **Verify** in Resend and wait for **Verified**.
+4. Resend > **API Keys** > make one with **Sending access**. Add it in Cloudflare as the Secret `RESEND_API_KEY`. `EMAIL_FROM` isn't needed: it is `MIDNATURE <info@midnature.com>` unless you set it.
+5. Admin > Settings > Email > **Send a test to me**. The list there shows each message and, if one was refused, why.
 
-The sign-in emails in step 2 are sent by Supabase and need the same details typed there: host `smtp.gmail.com`, port `465`, the Gmail address and the app password. Without email, the chat can't send order codes, so it points people to Track an order.
+`info@midnature.com` must also be a real mailbox, because customers reply to it.
+
+A Gmail mailbox also works (`SMTP_USER`, and `SMTP_PASSWORD` with a Google app password). It is used only while there is no Resend key.
+
+## 6b. Connect Shiprocket
+
+1. Shiprocket: finish KYC, add a **pickup address**, and put money in the wallet.
+2. **Settings > Additional Settings > API Users > Add**: use an email address that isn't your Shiprocket login.
+3. In Cloudflare, Production, as **Secret**: `SHIPROCKET_EMAIL` and `SHIPROCKET_PASSWORD` (the API user's). With more than one pickup address, also `SHIPROCKET_PICKUP_LOCATION`, the address's nickname.
+4. For automatic updates: make up a password of 16 letters or more, add it as `SHIPROCKET_WEBHOOK_TOKEN`, and in Shiprocket > Settings > API > **Webhooks** enter `https://your-domain/api/courier/updates` with the same password as the token.
+
+There is no test mode: a booking is real and is charged. Don't add these to Previews. Nothing is booked until an admin presses **Ship with Shiprocket** on an order.
+
+## 6c. Connect midnature.com
+
+The Worker can only answer on a domain whose DNS is at Cloudflare. Moving it is free and doesn't move the registration away from GoDaddy.
+
+1. Cloudflare > **Add a domain** > `midnature.com` > **Free**. It copies the records it finds.
+2. **Check before going on** that both MX records, the SPF record and the Resend records are in the list. Email stops if they're missing. The two A records (`15.197.148.33`, `3.33.130.190`) are GoDaddy's parking page.
+3. GoDaddy > midnature.com > **Nameservers > Change**: enter the two Cloudflare gives you.
+4. When Cloudflare says **Active**: the Worker > **Settings > Domains & Routes > Add > Custom domain**: `midnature.com`, and again for `www.midnature.com`.
+5. Add the Production variable `SITE_URL` = `https://midnature.com`. In Supabase, put the same address in Authentication > URL Configuration.
+6. Update the addresses in Razorpay's and Shiprocket's webhooks.
+
+Until then the live site is at `https://midnature-website.midnatureadmin.workers.dev`, and is kept out of search engines.
 
 ## 7. Fill in the admin
 

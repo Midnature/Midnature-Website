@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { canStart, startBackup } from "@/lib/backups";
+import { sendStatusEmail, statusEmails } from "@/lib/order-email";
+import { askWhere, shiprocketReady } from "@/lib/shiprocket";
 import { tellWaiting } from "@/lib/notify";
 import { serviceClient } from "@/lib/supabase/service";
 
@@ -17,6 +19,15 @@ export async function GET(request: Request) {
   const existing = await db.from("monthly_reports").select("month").eq("month", month).maybeSingle();
   const made = existing.data ? null : await db.rpc("generate_monthly_report", { p_month: month });
   const told = await tellWaiting().catch((e) => { console.error("Alerts not sent", e); return null; });
+  // Shiprocket never repeats an update we missed, so ask about the parcels we've heard least from. Few at a time: the free plan allows 50 calls a run.
+  let parcels = 0;
+  if (shiprocketReady()) {
+    const { data: moving } = await db.from("shipments").select("awb").eq("state", "booked").not("awb", "is", null).or("status_id.is.null,status_id.not.in.(7,10,12,14,23,24,25,26,44)").order("updated_at").limit(8);
+    for (const s of moving ?? []) {
+      try { const r = await askWhere(s.awb!); parcels++; if (r.news && r.order && r.status && statusEmails(r.status)) await sendStatusEmail(r.order, r.status); }
+      catch (e) { console.error("Parcel not checked", s.awb, e); break; }
+    }
+  }
   // Last, so the backup includes tonight's changes. A spare clock at GitHub covers for this one.
   const backup = canStart() ? await startBackup("daily", "schedule") : "not connected";
   if (backup) console.error("Daily backup not started:", backup);
@@ -25,5 +36,5 @@ export async function GET(request: Request) {
     console.error("Nightly job failed", error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-  return Response.json({ expired: expired.data, club_orders: club.data, report: made ? month : "already saved", alerts: told?.sent ?? 0, backup: backup ?? "started" });
+  return Response.json({ expired: expired.data, club_orders: club.data, report: made ? month : "already saved", alerts: told?.sent ?? 0, parcels, backup: backup ?? "started" });
 }

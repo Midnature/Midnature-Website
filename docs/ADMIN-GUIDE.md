@@ -4,7 +4,8 @@
 
 1. A paid order (or a cash on delivery order) arrives as **Confirmed**. Its stock is taken and its invoice made automatically.
 2. Open it. Print the packing slip and label. Press **Start preparing**, then **Mark as packed**.
-3. Add the courier, tracking number and expected date, and press **Mark as shipped**. The customer sees it on Track order.
+3. **With Shiprocket:** weigh the packed box, type its weight and size, and press **Ship with Shiprocket**. Then **Request pickup** and **Download courier label**. The courier and tracking number fill themselves in, and the order moves to Shipped, Out for delivery and Delivered as the parcel does. To change your mind, press **Cancel booking**, then ship again. If a booking stops halfway, press **Finish booking**: it checks first, so nothing is booked twice.
+   **Without it:** add the courier, tracking number and expected date, and press **Mark as shipped**. The customer sees it on Track order and gets an email.
 4. Press **Out for delivery** if you like, then **Mark as delivered**. For cash on delivery, also press **Record payment**, which makes a receipt.
 
 **On hold** means someone's payment arrived after their 30 minutes ran out and the last jar had gone. Add stock and confirm, or cancel and refund.

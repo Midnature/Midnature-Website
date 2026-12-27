@@ -430,4 +430,29 @@ select pg_temp.ok((select i.stock = e.was + 7 from edit_me e join public.invento
 select pg_temp.ok((select m.reason = 'correction' and m.stock_change = 7 from edit_me e join public.stock_movements m on m.variant_id = e.vid order by m.id desc limit 1), 'and it is in the stock history');
 select pg_temp.server();
 
+-- ---- parcels
+select pg_temp.server();
+insert into public.orders (order_number, email, phone, status, payment_method, payment_status, shipping_address, subtotal_paise, total_paise)
+values ('MN-SHIP-1', 'ship@test.in', '9812345678', 'confirmed', 'razorpay', 'paid', '{"full_name":"S H"}', 100, 100), ('MN-SHIP-2', 'ship@test.in', '9812345678', 'confirmed', 'razorpay', 'unpaid', '{"full_name":"S H"}', 100, 100), ('MN-SHIP-3', 'ship@test.in', '9812345678', 'confirmed', 'razorpay', 'paid', '{"full_name":"S H"}', 100, 100);
+update public.orders set is_test = true where order_number = 'MN-SHIP-3';
+create function pg_temp.oid(n text) returns uuid language sql security definer as $$ select id from public.orders where order_number = n $$;
+select pg_temp.act('00000000-0000-0000-0000-00000000000b');
+select pg_temp.fails($q$select public.admin_begin_shipment(pg_temp.oid('MN-SHIP-1'), 1, 10, 10, 10)$q$, 'a customer books a courier', 'Admin');
+select pg_temp.ok((select count(*) = 0 from public.shipments), 'customers cannot read parcels');
+select pg_temp.fails($q$select public.shipment_news('X', 7, 'DELIVERED', now(), null)$q$, 'a customer reports a delivery', 'denied');
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select pg_temp.fails($q$select public.admin_begin_shipment(pg_temp.oid('MN-SHIP-2'), 1, 10, 10, 10)$q$, 'an unpaid order is shipped', 'paid');
+select pg_temp.fails($q$select public.admin_begin_shipment(pg_temp.oid('MN-SHIP-3'), 1, 10, 10, 10)$q$, 'a test order is shipped', 'test mode');
+select pg_temp.ok((select reference = 'MN-SHIP-1' from public.admin_begin_shipment(pg_temp.oid('MN-SHIP-1'), 1, 10, 10, 10)), 'an admin books it');
+select pg_temp.fails($q$select public.admin_begin_shipment(pg_temp.oid('MN-SHIP-1'), 1, 10, 10, 10)$q$, 'a second press', 'right now');
+select pg_temp.fails($q$insert into public.shipments (order_id, reference, weight_kg, length_cm, breadth_cm, height_cm) values (pg_temp.oid('MN-SHIP-1'), 'X', 1, 1, 1, 1)$q$, 'an admin writes a parcel directly', 'denied');
+select pg_temp.server();
+select public.shipment_booked(id, 'AWB1', 'Delhivery', 'https://x.in/AWB1') from public.shipments where reference = 'MN-SHIP-1';
+select pg_temp.ok((select tracking_number = 'AWB1' and status = 'confirmed' from public.orders where order_number = 'MN-SHIP-1'), 'booking shows the courier but does not mark it shipped');
+select pg_temp.ok((select status = 'shipped' from public.shipment_news('AWB1', 42, 'PICKED UP', now() - interval '3 hours', null)), 'picked up means shipped');
+select pg_temp.ok((select count(*) = 0 from public.shipment_news('AWB1', 42, 'PICKED UP', now() - interval '3 hours', null)), 'repeated news changes nothing');
+select pg_temp.ok((select status = 'delivered' from public.shipment_news('AWB1', 7, 'DELIVERED', now() - interval '1 hour', null)), 'delivered');
+select pg_temp.ok((select count(*) = 0 from public.shipment_news('AWB1', 17, 'OUT FOR DELIVERY', now() - interval '2 hours', null)), 'late news does not move it back');
+select pg_temp.ok((select status = 'delivered' from public.orders where order_number = 'MN-SHIP-1'), 'and it stays delivered');
+
 rollback;

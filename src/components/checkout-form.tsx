@@ -15,7 +15,7 @@ import type { Address, Quote } from "@/lib/types";
 
 type Saved = Address & { id: string };
 type Details = Omit<Address, "state"> & { email: string; instructions: string; gstin: string; business: string };
-type Review = { quote: Quote; open: boolean; methods: { online: boolean; cod: boolean }; customer: Address & { email: string; instructions: string | null; gstin: string | null; business: string | null } };
+type Review = { quote: Quote; open: boolean; methods: { online: boolean; cod: boolean; test?: boolean }; customer: Address & { email: string; instructions: string | null; gstin: string | null; business: string | null } };
 const DRAFT = "midnature-checkout"; // this tab only, so signing in halfway loses nothing
 const BLANK: Details = { email: "", full_name: "", phone: "", line1: "", line2: "", city: "", state_code: "", pincode: "", instructions: "", gstin: "", business: "" };
 const pick = (s: Address) => ({ full_name: s.full_name, phone: s.phone, line1: s.line1, line2: s.line2 ?? "", city: s.city, state_code: s.state_code, pincode: s.pincode });
@@ -154,7 +154,7 @@ export function CheckoutForm({ email: known, name, phone, saved, tryItems }: { e
             <Card title="Items" action={<Link href="/cart" className="link text-sm">Edit<span className="sr-only"> cart</span></Link>}><Items q={r.quote} /></Card>
             <Card title="Payment">
               <fieldset className="space-y-3"><legend className="sr-only">How you&apos;ll pay</legend>
-                {option("razorpay", "Pay online", "UPI, cards and net banking through Razorpay", r.methods.online, "Not available yet")}
+                {option("razorpay", "Pay online", r.methods.test ? "TEST MODE: no real money is taken, and the order won't be sent" : "UPI, cards and net banking through Razorpay", r.methods.online, "Not available yet")}
                 {option("cod", "Cash on delivery", `Pay ${rupees(r.quote.total)} when it arrives`, r.methods.cod, r.open ? "For active Harvest Club members" : "Not available yet. It will be for active Harvest Club members.")}
               </fieldset>
             </Card>

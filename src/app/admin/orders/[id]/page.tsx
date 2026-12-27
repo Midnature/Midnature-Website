@@ -2,6 +2,9 @@ import { FileLink } from "@/components/file-link";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { cancelOrder, checkRefund, recordPayment, refundOrder, setOrderStatus } from "../../actions";
+import { cancelShipment, pickupOrder, shipOrder, trackOrder } from "../shipping";
+import { CourierLabel } from "@/components/admin/courier-label";
+import { shiprocketReady } from "@/lib/shiprocket";
 import { PrintButton } from "@/components/admin/print";
 import { ActionForm, Field, Submit } from "@/components/form";
 import { OrderSummary, Timeline, Tracking } from "@/components/order-parts";
@@ -16,7 +19,7 @@ type Refund = { id: string; amount_paise: number; method: string; status: string
 export default async function Order({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase: db } = await requireAdmin();
-  const { data: o } = await db.from("orders").select("*, order_items(*), order_events(*), payments(*), refunds(*), documents(id, kind, number, status, issued_at, total_paise)").eq("id", id).maybeSingle();
+  const { data: o } = await db.from("orders").select("*, order_items(*, variant:product_variants(weight_grams)), order_events(*), shipments(*), payments(*), refunds(*), documents(id, kind, number, status, issued_at, total_paise)").eq("id", id).maybeSingle();
   if (!o) notFound();
   const items: Item[] = o.order_items, refunds: Refund[] = o.refunds, docs: Doc[] = o.documents.sort((a: Doc, b: Doc) => (a.issued_at < b.issued_at ? -1 : 1));
   const a = o.shipping_address, left = o.total_paise - o.refunded_paise;
@@ -25,16 +28,33 @@ export default async function Order({ params }: { params: Promise<{ id: string }
   const returns = ["shipped", "out_for_delivery", "delivered", "returned"].includes(o.status);
   const next = ({ confirmed: ["processing", "packed", "shipped"], processing: ["packed", "shipped"], packed: ["shipped"], shipped: ["out_for_delivery", "delivered"], out_for_delivery: ["delivered"], delivered: ["returned"], on_hold: ["confirmed"] } as Record<string, string[]>)[o.status] ?? [];
   const words: Record<string, string> = { processing: "Start preparing", packed: "Mark as packed", out_for_delivery: "Out for delivery", returned: "Mark as returned", shipped: "Mark as shipped", delivered: "Mark as delivered", confirmed: "Stock is ready, confirm" };
+  const parcel = o.shipments.find((s: { state: string }) => s.state !== "cancelled"), ready = shiprocketReady();
+  const { data: before } = parcel ? { data: null } : await db.from("shipments").select("length_cm, breadth_cm, height_cm").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const honey = o.order_items.reduce((n: number, i: { quantity: number; variant: { weight_grams: number | null } | null }) => n + i.quantity * (i.variant?.weight_grams ?? 0), 0) / 1000;
+  const canShip = !parcel && !o.is_test && !o.courier && !o.tracking_number && ["confirmed", "processing", "packed"].includes(o.status) && (o.payment_method === "cod" ? o.payment_status === "unpaid" || o.payment_status === "paid" : o.payment_status === "paid");
   const print = `/admin/print/orders?ids=${o.id}&type=`;
   return (
     <>
       <PageHead title={o.order_number} back={{ href: "/admin/orders", label: "Orders" }}><Badge value={o.status} /><Badge value={o.payment_status} /></PageHead>
       {o.status === "cancelled" && refundable && <p role="alert" className="mb-6 rounded-lg bg-bad-wash p-4 text-sm text-bad">This order is cancelled but {rupees(left)} hasn&apos;t been refunded yet.</p>}
+      {o.is_test && <p role="alert" className="mb-6 rounded-lg bg-warn-wash p-4 text-sm"><strong>Test payment.</strong> This was paid with Razorpay&apos;s test keys, so no money was received. Don&apos;t send it. Cancel it when you&apos;ve finished testing, so its stock comes back.</p>}
       {o.status === "on_hold" && <p role="alert" className="mb-6 rounded-lg bg-bad-wash p-4 text-sm text-bad">The payment arrived after the stock was released, and there wasn&apos;t enough left. Add stock and confirm it, or cancel and refund.</p>}
       <div className="mb-6 flex flex-wrap gap-2">{!["pending_payment", "expired"].includes(o.status) && <>{docs.some((d) => d.kind === "invoice") && <><PrintButton url={print + "invoice"}>Print bill</PrintButton><FileLink href={print + "invoice"}>Download bill</FileLink><PrintButton url={print + "invoice&size=thermal"}>Print 80 mm bill</PrintButton></>}<PrintButton url={print + "packing"}>Packing slip</PrintButton><PrintButton url={print + "label"}>Shipping label</PrintButton></>}</div>
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
           <Panel title="Items"><OrderSummary items={items} order={o} /></Panel>
+          {(canShip || parcel) && <Panel title="Shiprocket" action={parcel && <Badge value={parcel.state === "booked" ? "active" : parcel.state === "failed" || parcel.problem ? "failed" : "pending"}>{parcel.state === "booked" ? parcel.status ? label(parcel.status.toLowerCase()) : "Courier booked" : parcel.state === "created" ? "Not finished" : parcel.state === "failed" ? "Not booked" : "Booking"}</Badge>}>
+            {parcel?.problem && <p role="alert" className="mb-4 rounded-lg bg-bad-wash p-3 text-sm text-bad">{parcel.problem}</p>}
+            {!ready && <p className="mb-3 text-sm text-muted">Shiprocket isn&apos;t connected yet. Add SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD in Cloudflare. Until then, use the Next step box and type the courier and tracking number.</p>}
+            {ready && (canShip || parcel?.state === "failed") && <ActionForm action={shipOrder} confirm="Book a courier for this order? Shiprocket charges your wallet."><input type="hidden" name="id" value={o.id} />
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4"><Field label="Packed weight (kg)"><input className="field" name="weight" inputMode="decimal" required defaultValue={parcel?.weight_kg ?? ""} /></Field><Field label="Length (cm)"><input className="field" name="length" inputMode="decimal" required defaultValue={(parcel ?? before)?.length_cm ?? ""} /></Field><Field label="Breadth (cm)"><input className="field" name="breadth" inputMode="decimal" required defaultValue={(parcel ?? before)?.breadth_cm ?? ""} /></Field><Field label="Height (cm)"><input className="field" name="height" inputMode="decimal" required defaultValue={(parcel ?? before)?.height_cm ?? ""} /></Field></div>
+              <p className="text-xs text-muted">{honey > 0 && `The honey alone is ${honey} kg. `}Weigh the packed box, jars and padding included: couriers charge extra if it&apos;s heavier than you say. {o.payment_method === "cod" && `The courier collects ${rupees(o.total_paise)}.`}</p><Submit>Ship with Shiprocket</Submit></ActionForm>}
+            {ready && (parcel?.state === "created" || parcel?.state === "starting") && <ActionForm action={shipOrder}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="retry" value="1" /><p className="text-sm text-muted">{parcel.state === "created" ? "Shiprocket has the order, but no courier yet." : "This booking was started and hasn't finished."}</p><Submit>Finish booking</Submit></ActionForm>}
+            {parcel?.state === "booked" && <><dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">{([["Courier", parcel.courier], ["AWB number", parcel.awb], ["Status", parcel.status ? `${label(parcel.status.toLowerCase())}${parcel.status_at ? `, ${dateTime(parcel.status_at)}` : ""}` : "No updates yet"], ["Pickup", parcel.pickup_note ?? "Not requested yet"], ["Expected by", parcel.expected_on], ["Box", `${Number(parcel.weight_kg)} kg, ${Number(parcel.length_cm)} × ${Number(parcel.breadth_cm)} × ${Number(parcel.height_cm)} cm`]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium break-words">{v}</dd></div>)}</dl>
+              {[9, 10, 12, 13, 14, 20, 21, 24, 25, 40, 46, 74, 76].includes(parcel.status_id ?? 0) && <p role="alert" className="mt-3 rounded-lg bg-bad-wash p-3 text-sm text-bad">This parcel needs your attention. Open it in Shiprocket.</p>}
+              <div className="mt-4 flex flex-wrap items-start gap-2">{!parcel.pickup_note && ready && <ActionForm action={pickupOrder} className=""><input type="hidden" name="id" value={o.id} /><Submit>Request pickup</Submit></ActionForm>}{ready && <CourierLabel order={o.id} />}{ready && <ActionForm action={trackOrder} className=""><input type="hidden" name="id" value={o.id} /><Submit className="btn-plain">Update status</Submit></ActionForm>}{o.tracking_url && <a className="btn-plain" href={o.tracking_url} target="_blank" rel="noopener noreferrer">Track parcel</a>}</div></>}
+            {ready && parcel && ["confirmed", "processing", "packed"].includes(o.status) && <ActionForm action={cancelShipment} confirm="Cancel this courier booking?" className="mt-4 border-t border-line pt-3"><input type="hidden" name="id" value={o.id} /><Submit className="link text-sm text-bad">Cancel booking</Submit></ActionForm>}
+          </Panel>}
           {next.length > 0 && <Panel title="Next step"><ActionForm action={setOrderStatus}><input type="hidden" name="id" value={o.id} />
             {next.includes("shipped") && <div className="grid gap-4 sm:grid-cols-2"><Field label="Courier"><input className="field" name="courier" defaultValue={o.courier ?? ""} /></Field><Field label="Tracking number"><input className="field" name="tracking" defaultValue={o.tracking_number ?? ""} /></Field><Field label="Expected delivery (optional)"><input className="field" name="estimated" type="date" defaultValue={o.estimated_delivery_on ?? ""} /></Field><Field label="Tracking link (optional)"><input className="field" name="tracking_url" type="url" defaultValue={o.tracking_url ?? ""} /></Field></div>}
             <Field label="Note for the customer (optional)"><input className="field" name="note" maxLength={300} /></Field><div className="flex flex-wrap gap-2">{next.map((s, i) => <Submit key={s} name="status" value={s} className={s === "returned" || i !== next.length - 1 ? "btn-plain" : "btn-main"}>{words[s]}</Submit>)}</div></ActionForm></Panel>}

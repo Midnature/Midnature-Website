@@ -4,6 +4,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const API = process.env.RAZORPAY_API_URL || "https://api.razorpay.com/v1";
 export const razorpayReady = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 
+/** "test" keys move no real money. */
+export const razorpayMode = () => (!razorpayReady() ? null : process.env.RAZORPAY_KEY_ID!.startsWith("rzp_live_") ? "live" : "test");
+
 export class RazorpayError extends Error {
   /** true when Razorpay clearly said no; false when we can't tell what happened (timeout, 5xx) */
   constructor(message: string, readonly definite: boolean) {

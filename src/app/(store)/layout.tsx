@@ -5,6 +5,7 @@ import { Motion } from "@/components/motion";
 import { StoreFooter } from "@/components/store-footer";
 import { StoreHeader } from "@/components/store-header";
 import { getChatIntro, getStore } from "@/lib/catalog";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { rupees } from "@/lib/format";
 
 
@@ -21,9 +22,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       {s.announcement_enabled && announcements.length > 0 && <AnnouncementBar items={announcements} background={s.announcement_background} color={s.announcement_color} />}
       <StoreHeader />
       <main id="main" className="flex-1 bg-cream">{children}</main>
-      <StoreFooter email={s.support_email} phone={s.support_phone} instagram={s.instagram_url} />
+      <StoreFooter email={s.support_email || SUPPORT_EMAIL} phone={s.support_phone} instagram={s.instagram_url} />
       <CartDrawer />
-      {chat && <ChatWidget {...chat} />}
+      {chat && <ChatWidget {...chat} email={s.support_email || SUPPORT_EMAIL} />}
     </Motion>
   );
 }

@@ -9,6 +9,7 @@ import { bucketPath } from "@/lib/bucket-path";
 import { contrast } from "@/lib/contrast";
 import { emailBy, emailFrom, sendEmail } from "@/lib/email";
 import { tellWaiting } from "@/lib/notify";
+import { sendRefundEmail, sendStatusEmail, statusEmails } from "@/lib/order-email";
 import { toPaise } from "@/lib/format";
 import { RazorpayError, createRefund, listRefunds, type RazorpayRefund } from "@/lib/razorpay";
 import { dbMessage, type FormState } from "@/lib/server-utils";
@@ -54,15 +55,23 @@ export const setOrderStatus = async (_: FormState, f: FormData) =>
   run("Order updated", async (db) => {
     const url = text(f, "tracking_url");
     if (url && !/^https?:\/\//.test(url)) throw new Bad("The tracking link should start with https://");
-    return db.rpc("admin_set_order_status", { p_order: text(f, "id"), p_status: text(f, "status"), p_courier: text(f, "courier"), p_tracking: text(f, "tracking"), p_tracking_url: url, p_note: text(f, "note"), p_estimated: orNull(f, "estimated") });
+    const status = text(f, "status"), r = await db.rpc("admin_set_order_status", { p_order: text(f, "id"), p_status: status, p_courier: text(f, "courier"), p_tracking: text(f, "tracking"), p_tracking_url: url, p_note: text(f, "note"), p_estimated: orNull(f, "estimated") });
+    if (!r.error && statusEmails(status)) after(() => sendStatusEmail(text(f, "id"), status));
+    return r;
   });
-export const cancelOrder = async (_: FormState, f: FormData) => run("Order cancelled", (db) => db.rpc("admin_cancel_order", { p_order: text(f, "id"), p_reason: text(f, "reason"), p_restock: text(f, "stock") !== "damaged" }));
-export const recordPayment = async (_: FormState, f: FormData) => run("Payment recorded and receipt issued", (db) => db.rpc("admin_record_payment", { p_order: text(f, "id"), p_method: text(f, "method"), p_reference: text(f, "reference") }));
+export const cancelOrder = async (_: FormState, f: FormData) => run("Order cancelled", async (db) => {
+  const { count } = await db.from("shipments").select("id", { count: "exact", head: true }).eq("order_id", text(f, "id")).neq("state", "cancelled").not("sr_order_id", "is", null);
+  if (count) throw new Bad("A courier is booked for this order. Cancel the booking first, in the Shiprocket box.");
+  const r = await db.rpc("admin_cancel_order", { p_order: text(f, "id"), p_reason: text(f, "reason"), p_restock: text(f, "stock") !== "damaged" });
+  if (!r.error) after(() => sendStatusEmail(text(f, "id"), "cancelled"));
+  return r;
+});
+export const recordPayment = async (_: FormState, f: FormData) => run("Payment recorded and receipt issued", async (db) => { const r = await db.rpc("admin_record_payment", { p_order: text(f, "id"), p_method: text(f, "method"), p_reference: text(f, "reference") }); if (!r.error) after(() => sendStatusEmail(text(f, "id"), "payment")); return r; });
 
 /** Matches what Razorpay says about a refund to our own record of it. */
 async function settleRefund(id: string, r: RazorpayRefund) {
   const db = serviceClient();
-  if (r.status === "processed") return db.rpc("finish_refund", { p_refund: id, p_reference: r.id });
+  if (r.status === "processed") { const x = await db.rpc("finish_refund", { p_refund: id, p_reference: r.id }); if (!x.error) after(() => sendRefundEmail(id)); return x; }
   if (r.status === "failed") return db.rpc("fail_refund", { p_refund: id, p_message: "Razorpay couldn't complete the refund" });
   return db.from("refunds").update({ reference: r.id }).eq("id", id);
 }
@@ -79,6 +88,7 @@ export async function refundOrder(_: FormState, f: FormData): Promise<FormState>
   await refresh();
   if (how !== "razorpay") {
     const { error } = await db.rpc("finish_refund", { p_refund: r.id, p_reference: text(f, "reference") });
+    if (!error) after(() => sendRefundEmail(r.id));
     return error ? { error: dbMessage(error) } : { ok: "Refund recorded and credit note issued", at: Date.now() };
   }
   const { data: pay } = await db.from("payments").select("reference").eq("order_id", order).eq("method", "razorpay").single();

@@ -51,8 +51,16 @@ To go back: commit `cb64b4c` is the site before this. The database change only a
 
 Waiting for the owner: real costs, photos, image rights, Jamun's region and Sidr's country.
 
+## The live site (27 December 2026)
+
+`main` now holds the whole site. Added for launch: Shiprocket, every customer email from info@midnature.com, support links, and test payments kept apart from real ones. One database change, `20261227000200_shipping.sql`, which only adds.
+
+To go back: commit `87319fa` is the site before this, and it runs on the changed database. In Cloudflare, the Worker > Deployments > an earlier one > Rollback is quicker.
+
+Backup & Recovery is built and waiting for its keys. Nothing is backed up until they're added.
+
 ## Tests
 
-Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 180 database rules, the backup and restore cycle, types and lint.
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 194 database rules, the backup and restore cycle, types and lint.
 
-Run by hand in a browser against an isolated copy with invented records: orders and payments with a stand-in for Razorpay, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.
+Run by hand in a browser against an isolated copy with invented records: orders, payments, courier bookings and emails with stand-ins for Razorpay, Shiprocket and Resend, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.

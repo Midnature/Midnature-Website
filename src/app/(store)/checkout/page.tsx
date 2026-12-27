@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Checkout", robots: { index: false } 
 /** On a test address only: one jar and one pair to walk through checkout with while nothing is in stock. */
 async function sampleItems() {
   const host = ((await headers()).get("host") ?? "").split(":")[0];
-  if (orderingAllowedHere() || !(host.endsWith(".workers.dev") || host === "localhost")) return [];
+  if (process.env.DEPLOYMENT === "production" || orderingAllowedHere() || !(host.endsWith(".workers.dev") || host === "localhost")) return [];
   const { data } = await publicClient().from("products").select("category_id, variants:product_variants(id)").eq("status", "active").eq("club_only", false).order("sort_order").limit(12);
   const first = data?.[0], other = data?.find((p) => p.category_id !== first?.category_id);
   return [first, other].flatMap((p) => p?.variants[0]?.id ?? []);

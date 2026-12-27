@@ -1,3 +1,4 @@
+import { razorpayMode } from "@/lib/razorpay";
 import { getUser } from "@/lib/auth";
 import { checkoutSchema, fieldErrors, quote } from "@/lib/checkout";
 import { orderingOpen } from "@/lib/ordering";
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
     const [q, open] = await Promise.all([quote(items, coupon ?? null, { user: user?.id, email: mail, phone: address.phone, state: address.state_code }), orderingOpen()]);
     if (!q.lines.length) return Response.json({ error: "Nothing in your cart is on sale any more.", fields: {} }, { status: 409 });
     return Response.json({
-      quote: q, open, methods: { online: open && q.online_enabled, cod: open && q.cod_enabled },
+      quote: q, open, methods: { online: open && q.online_enabled, cod: open && q.cod_enabled, test: razorpayMode() === "test" },
       customer: { ...address, email: mail, instructions, gstin: q.gst ? gstin : null, business: q.gst ? business : null },
     }, { headers: { "cache-control": "private, no-store" } });
   } catch (e) {

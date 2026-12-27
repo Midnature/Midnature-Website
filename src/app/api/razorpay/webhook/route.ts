@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { sendRefundEmail } from "@/lib/order-email";
 import { settlePayment } from "@/lib/payments";
 import { signatureMatches } from "@/lib/razorpay";
 import { serviceClient } from "@/lib/supabase/service";
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
     if (refundId && event.event === "refund.processed") {
       const { error } = await db.rpc("finish_refund", { p_refund: refundId, p_reference: refund.id });
       if (error) throw new Error(error.message);
+      after(() => sendRefundEmail(refundId));
     }
     if (refundId && event.event === "refund.failed") {
       const { error } = await db.rpc("fail_refund", { p_refund: refundId, p_message: "Razorpay couldn't complete the refund" });

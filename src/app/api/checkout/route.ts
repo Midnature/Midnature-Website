@@ -6,7 +6,7 @@ import { checkoutSchema, firstIssue } from "@/lib/checkout";
 import { rememberOrder } from "@/lib/order-access";
 import { sendOrderEmail } from "@/lib/order-email";
 import { orderingAllowedHere, orderingClosed, orderingOpen } from "@/lib/ordering";
-import { createRazorpayOrder, razorpayReady } from "@/lib/razorpay";
+import { createRazorpayOrder, razorpayMode, razorpayReady } from "@/lib/razorpay";
 import { withinLimit } from "@/lib/server-utils";
 import { serviceClient } from "@/lib/supabase/service";
 
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       const rz = await createRazorpayOrder(order.total, order.order_number);
       const { error: attach } = await db.rpc("attach_razorpay_order", { p_order: order.id, p_razorpay_order: rz.id });
       if (attach) throw new Error(attach.message);
+      if (razorpayMode() === "test") { const { error: mark } = await db.from("orders").update({ is_test: true }).eq("id", order.id); if (mark) throw new Error(mark.message); }
       return Response.json({ id: order.id, razorpay: { key: process.env.RAZORPAY_KEY_ID, order_id: rz.id, amount: order.total } });
     } catch (e) {
       console.error("Razorpay order failed", e);
