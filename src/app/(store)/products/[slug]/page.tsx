@@ -9,8 +9,10 @@ import { Page } from "@/components/page";
 import { ProductCard, Stars } from "@/components/product-card";
 import { ProductBuy, ProductGallery } from "@/components/product-detail";
 import { ReviewCard } from "@/components/review-card";
-import { getProduct, getProducts, getReviews } from "@/lib/catalog";
+import { forMembers, getProduct, getProducts, getReviews } from "@/lib/catalog";
+import { getClub } from "@/lib/club";
 import { siteUrl } from "@/lib/env";
+import { date } from "@/lib/format";
 import { splitNote } from "@/lib/notebook";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -26,7 +28,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const p = await getProduct((await params).slug);
   if (!p) notFound();
-  const reviews = await getReviews(p.id);
+  const [reviews, club] = await Promise.all([getReviews(p.id), getClub()]);
+  const own = forMembers(p);
   const abs = (u: string) => (u.startsWith("/") ? siteUrl() + u : u);
   const ld = {
     "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.short_description ?? p.description ?? undefined, image: p.images.map((i) => abs(i.url)), brand: { "@type": "Brand", name: p.brand },
@@ -51,7 +54,7 @@ export default async function ProductPage({ params }: Props) {
           <h1 className="display mt-3 text-[1.8rem] leading-tight sm:text-[2.1rem] lg:text-5xl">{p.name}</h1>
           <p className="mt-3 flex flex-wrap items-center gap-3 text-muted">{p.origin && <span className="font-semibold text-moss">{p.origin}</span>}{rating && <a href="#reviews"><Stars rating={rating} /></a>}</p>
           {p.short_description && <p className="mt-3 text-lg text-muted sm:text-xl">{p.short_description}</p>}
-          {p.status === "coming_soon" ? <div className="mt-8 max-w-sm rounded-2xl border border-dashed border-gold bg-white p-6"><p className="font-semibold">Coming soon</p>{p.coming_sizes.length > 0 && <p className="mt-1 text-sm text-muted">{p.coming_sizes.join(", ")}. The price will be here when it goes on sale.</p>}<div className="h-4" /><NotifyMe productId={p.id} name={p.name} /></div> : <ProductBuy variants={p.variants} soon={p.coming_sizes} productId={p.id} name={p.name} />}
+          {p.status === "coming_soon" ? <div className="mt-8 max-w-sm rounded-2xl border border-dashed border-gold bg-white p-6"><p className="font-semibold">Coming soon</p>{p.coming_sizes.length > 0 && <p className="mt-1 text-sm text-muted">{p.coming_sizes.join(", ")}. The price will be here when it goes on sale.</p>}<div className="h-4" /><NotifyMe productId={p.id} name={p.name} /></div> : <ProductBuy variants={p.variants} soon={p.coming_sizes} productId={p.id} name={p.name} club={own ? { only: p.club_only ? "This is only for Harvest Club members." : `Members can buy this first. It reaches the shop on ${date(p.members_until)}.` } : club?.is_open && p.club_discount ? { percent: club.percent_off } : undefined} />}
           {p.highlights.length > 0 && <ul className="mt-8 space-y-2.5">{p.highlights.map((h) => <li key={h} className="flex gap-3"><Droplet aria-hidden size={17} className="mt-1 shrink-0 fill-gold text-gold" />{h}</li>)}</ul>}
           {p.contents.length > 0 && (
             <section className="mt-8"><h2 className="font-semibold">What&apos;s inside</h2>

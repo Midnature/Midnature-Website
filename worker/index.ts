@@ -20,11 +20,11 @@ type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: 
 
 const FRESH = 300; // seconds a page is served as it is
 const STALE = 900; // for this long after that it is still served, while a new one is made behind it
-const PUBLIC = /^\/(shop|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
+const PUBLIC = /^\/(shop|harvest-club|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
 // Admin pages whose changes show in the shop. Saving on one of them clears the kept pages.
 const SHOWS = /^\/admin\/(products|categories|inventory|orders|announcements|settings|recipes|lab-reports|reviews|videos|club|coupons|support\/setup)(\/|$)/;
-// Customers change stock too: an order, a payment and joining the club all do.
-const SELLS = /^\/(api\/checkout|api\/razorpay\/(verify|webhook)|club\/[\w-]+)$/;
+// Customers change stock too: an order and a payment both do.
+const SELLS = /^\/(api\/checkout|api\/razorpay\/(verify|webhook))$/;
 // What Next.js looks at when it answers a click inside the site.
 const SHAPE = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
 const KEY = "mn-key";
@@ -104,7 +104,7 @@ async function chatNews(request: Request, url: URL, env: Env): Promise<Response>
 async function renew(request: Request, url: URL, env: Env): Promise<{ request: Request; set: string[] }> {
   const was = request.headers.get("cookie") ?? "", set: string[] = [];
   const { base, key } = settings(env);
-  if (!/(^|; )sb-[^=]*auth-token/.test(was) || !base || !key || !/^\/(admin|account|checkout|club|order|login|signup|reset-password|api)(\/|$)/.test(url.pathname)) return { request, set };
+  if (!/(^|; )sb-[^=]*auth-token/.test(was) || !base || !key || !/^\/(admin|account|checkout|harvest-club|order|login|signup|reset-password|api)(\/|$)/.test(url.pathname)) return { request, set };
   const jar = jarOf(request);
   const db = createServerClient(projectUrl(base), key, {
     cookies: {

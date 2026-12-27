@@ -59,11 +59,17 @@ The GST report is for your accountant. This site doesn't file returns.
 
 ## Harvest Club
 
-1. Make a product for what each delivery contains, tick **Sold only through a Harvest Club plan**, set its price, and add stock.
-2. Harvest Club > Add a plan > choose that pack and the days between deliveries.
-3. Turn on cash on delivery in Settings. The plan then appears on the homepage.
+Members pay once for a year. The membership starts when Razorpay confirms the payment, and nobody can add a paid one by hand.
 
-Orders are placed automatically each night when they're due. For a members' discount, make a coupon and tick **Harvest Club members only**.
+- **Members:** search, or filter by active, expired and cancelled. Open one to see every year they've had, their orders and their honey box.
+- **Price and benefits:** a change applies to new members and to new orders. It never changes a year already paid for.
+- **Which products members save on:** tick each product. **Early access until** keeps a new honey for members until that time. For packs that stay members-only, tick **Only Harvest Club members can buy it** on the product.
+- **Offers for members:** make a coupon and tick **Harvest Club members only**. Checkout uses the code or the member price, whichever saves more, never both.
+- **Monthly honey selection:** choose the month and jars, then tick to show it.
+- **Honey boxes** are plans, not orders. Members get an email when theirs is due, and buy it themselves.
+- **Complimentary membership:** needs a reason, and is kept as a free one with your name.
+- **Refunds:** open the membership's order and refund it. A full refund ends that year. **Cancel membership** stops the benefits without returning money.
+- Cash on delivery must be on in Settings. Only active members with a confirmed email address see it.
 
 ## Chat support
 

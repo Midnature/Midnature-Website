@@ -22,7 +22,7 @@ export async function settlePayment(paymentId: string, expectedOrder?: string) {
   if (p.status !== "captured") return "pending";
   const { data, error } = await serviceClient().rpc("confirm_razorpay_payment", { p_razorpay_order: p.order_id, p_payment: p.id, p_amount: p.amount, p_fee: p.fee ?? 0 });
   if (error) throw new Error(error.message);
-  if (data === "confirmed") {
+  if (data === "confirmed" || data === "delivered") {
     const { data: o } = await serviceClient().from("orders").select("id").eq("razorpay_order_id", p.order_id).single();
     if (o) after(() => sendOrderEmail(o.id));
   }

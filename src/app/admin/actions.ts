@@ -313,16 +313,28 @@ export const saveLabReport = async (_: FormState, f: FormData) =>
     return text(f, "id") ? db.from("lab_reports").update(row).eq("id", text(f, "id")) : db.from("lab_reports").insert(row);
   });
 export const deleteLabReport = async (_: FormState, f: FormData) => run("Report deleted", (db) => db.from("lab_reports").delete().eq("id", text(f, "id")));
-export const savePlan = async (_: FormState, f: FormData) =>
-  run("Plan saved", (db) => {
-    const row = { variant_id: text(f, "variant_id"), kicker: orNull(f, "kicker"), name: text(f, "name"), period_label: text(f, "period_label"), interval_days: whole(f, "interval_days", "Days between deliveries"), description: orNull(f, "description"), features: lines(f, "features"), is_highlighted: on(f, "is_highlighted"), is_active: on(f, "is_active"), sort_order: whole(f, "sort_order", "Position") ?? 0 };
-    if (!row.variant_id || !row.name || !row.period_label) throw new Bad("Fill in the name, the pack and the period");
-    if (!row.interval_days || row.interval_days < 7 || row.interval_days > 366) throw new Bad("Days between deliveries should be from 7 to 366");
-    return text(f, "id") ? db.from("club_plans").update(row).eq("id", text(f, "id")) : db.from("club_plans").insert(row);
+// -------------------------------------------------------------- Harvest Club
+export const saveClubTerms = async (_: FormState, f: FormData) =>
+  run("Saved. New members see this now; nothing changes for anyone who has already paid.", (db) => {
+    const part = (k: string, name: string) => { const v = Number(text(f, k)); if (!text(f, k) || Number.isNaN(v) || v < 0 || v > 50) throw new Bad(`${name} should be from 0 to 50`); return v; };
+    const gst = text(f, "gst_rate");
+    if (gst && !(Number(gst) >= 0 && Number(gst) <= 100)) throw new Bad("The GST rate should be from 0 to 100");
+    if (!/^(\d{4,8})?$/.test(text(f, "sac_code"))) throw new Bad("A SAC code has 4 to 8 digits");
+    return db.from("club_settings").update({ is_open: on(f, "is_open"), price_paise: money(f, "price", "The price"), percent_off: part("percent_off", "Member discount"), birthday_percent: part("birthday_percent", "Birthday discount"), sac_code: orNull(f, "sac_code"), gst_rate: gst ? Number(gst) : null, updated_at: new Date().toISOString() }).eq("id", true);
   });
-export const deletePlan = async (_: FormState, f: FormData) => run("Plan deleted", (db) => db.from("club_plans").delete().eq("id", text(f, "id")));
-export const memberAction = async (_: FormState, f: FormData) => run("Membership updated", (db) => db.rpc("set_club_membership", { p_member: text(f, "id"), p_action: text(f, "do") }));
-export const setMemberEnd = async (_: FormState, f: FormData) => run("Saved", (db) => db.rpc("admin_set_member_end", { p_member: text(f, "id"), p_ends: orNull(f, "ends_on") }));
+export const giveMembership = async (_: FormState, f: FormData) => run("Membership given, and recorded as complimentary", (db) => db.rpc("admin_give_membership", { p_email: text(f, "email"), p_months: whole(f, "months", "Months") ?? 0, p_reason: text(f, "reason") }));
+export const cancelMembership = async (_: FormState, f: FormData) => run("Membership cancelled", (db) => db.rpc("admin_cancel_membership", { p_member: text(f, "id"), p_reason: text(f, "reason") }));
+export const setClubProduct = async (_: FormState, f: FormData) => run("Saved", (db) => db.rpc("admin_set_club_product", { p_product: text(f, "id"), p_discount: on(f, "discount"), p_until: when(f, "until") }));
+export const saveSelection = async (_: FormState, f: FormData) =>
+  run("Selection saved", (db) => {
+    const month = text(f, "month"), items = [...f.entries()].filter(([k, v]) => k.startsWith("q-") && Number(v) > 0).map(([k, v]) => ({ variant_id: k.slice(2), quantity: Math.min(6, Math.trunc(Number(v))) }));
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new Bad("Choose the month");
+    if (text(f, "title").length < 2) throw new Bad("Give the selection a name");
+    if (on(f, "is_published") && !items.length) throw new Bad("Choose at least one jar before publishing");
+    return db.from("honey_selections").upsert({ month: `${month}-01`, title: text(f, "title"), note: orNull(f, "note"), items, is_published: on(f, "is_published") });
+  });
+export const deleteSelection = async (_: FormState, f: FormData) => run("Selection deleted", (db) => db.from("honey_selections").delete().eq("month", text(f, "month")));
+
 export const setReview = async (_: FormState, f: FormData) =>
   run("Done", async (db) => {
     const id = text(f, "id"), what = text(f, "do");

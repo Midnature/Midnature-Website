@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Logo } from "@/components/brand";
 import { cartActions, useCart } from "@/lib/cart";
 
-const LINKS = [["/", "Home"], ["/collections/honey", "Our Honey"], ["/collections/ghee", "Ghee & Pantry"], ["/lab-reports", "Lab Reports"], ["/our-story", "Our Story"]];
+const LINKS = [["/", "Home"], ["/collections/honey", "Our Honey"], ["/collections/ghee", "Ghee & Pantry"], ["/harvest-club", "Harvest Club"], ["/lab-reports", "Lab Reports"], ["/our-story", "Our Story"]];
 const MORE = [["/shop", "Shop everything"], ["/collections/combos", "Honey Combos"], ["/recipes", "Recipes"], ["/track", "Track an order"], ["/contact", "Contact us"]];
 
 export function StoreHeader() {
@@ -22,7 +22,7 @@ export function StoreHeader() {
       <div className="wrap flex h-16 items-center justify-between gap-2 sm:h-24 sm:gap-4">
         <button className="-ml-2 p-2 lg:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpenAt(open ? null : path)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">{open ? "Close menu" : "Open menu"}</span></button>
         <Link href="/"><Logo /><span className="sr-only">, home</span></Link>
-        <nav aria-label="Main" className="hidden gap-9 lg:flex">
+        <nav aria-label="Main" className="hidden gap-4 text-[0.9rem] whitespace-nowrap lg:flex xl:gap-9 xl:text-base">
           {LINKS.map(([href, name]) => <Link key={href} href={href} aria-current={at(href) ? "page" : undefined} className="relative py-2 font-medium after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current]:after:scale-x-100">{name}</Link>)}
         </nav>
         <div className="-mr-2 flex items-center sm:gap-4">

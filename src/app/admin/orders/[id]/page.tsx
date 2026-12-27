@@ -26,7 +26,8 @@ export default async function Order({ params }: { params: Promise<{ id: string }
   const active = ["confirmed", "processing", "packed", "shipped", "out_for_delivery", "on_hold"].includes(o.status);
   const refundable = ["paid", "partially_refunded"].includes(o.payment_status) && left > 0;
   const returns = ["shipped", "out_for_delivery", "delivered", "returned"].includes(o.status);
-  const next = ({ confirmed: ["processing", "packed", "shipped"], processing: ["packed", "shipped"], packed: ["shipped"], shipped: ["out_for_delivery", "delivered"], out_for_delivery: ["delivered"], delivered: ["returned"], on_hold: ["confirmed"] } as Record<string, string[]>)[o.status] ?? [];
+  const club = o.kind === "membership";
+  const next = club ? [] : ({ confirmed: ["processing", "packed", "shipped"], processing: ["packed", "shipped"], packed: ["shipped"], shipped: ["out_for_delivery", "delivered"], out_for_delivery: ["delivered"], delivered: ["returned"], on_hold: ["confirmed"] } as Record<string, string[]>)[o.status] ?? [];
   const words: Record<string, string> = { processing: "Start preparing", packed: "Mark as packed", out_for_delivery: "Out for delivery", returned: "Mark as returned", shipped: "Mark as shipped", delivered: "Mark as delivered", confirmed: "Stock is ready, confirm" };
   const parcel = o.shipments.find((s: { state: string }) => s.state !== "cancelled"), ready = shiprocketReady();
   const { data: before } = parcel ? { data: null } : await db.from("shipments").select("length_cm, breadth_cm, height_cm").order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -37,7 +38,9 @@ export default async function Order({ params }: { params: Promise<{ id: string }
     <>
       <PageHead title={o.order_number} back={{ href: "/admin/orders", label: "Orders" }}><Badge value={o.status} /><Badge value={o.payment_status} /></PageHead>
       {o.status === "cancelled" && refundable && <p role="alert" className="mb-6 rounded-lg bg-bad-wash p-4 text-sm text-bad">This order is cancelled but {rupees(left)} hasn&apos;t been refunded yet.</p>}
-      {o.is_test && <p role="alert" className="mb-6 rounded-lg bg-warn-wash p-4 text-sm"><strong>Test payment.</strong> This was paid with Razorpay&apos;s test keys, so no money was received. Don&apos;t send it. Cancel it when you&apos;ve finished testing, so its stock comes back.</p>}
+      {club && <p className="mb-6 rounded-lg bg-gold-wash p-4 text-sm">This is a Harvest Club membership, so there is nothing to send. Refunding it in full ends the year it paid for. <Link className="link" href="/admin/club">Open Harvest Club</Link></p>}
+      {o.club_offer && <p className="mb-6 rounded-lg bg-wash p-4 text-sm">{o.club_offer === "birthday" ? "Bought at the Harvest Club birthday price." : "Bought at the Harvest Club price."}{o.honey_box && " This is the member's Monthly Honey Box."}</p>}
+      {o.is_test && <p role="alert" className="mb-6 rounded-lg bg-warn-wash p-4 text-sm"><strong>Test payment.</strong> This was paid with Razorpay&apos;s test keys, so no money was received. Don&apos;t send it. {!club && "Cancel it when you've finished testing, so its stock comes back."}</p>}
       {o.status === "on_hold" && <p role="alert" className="mb-6 rounded-lg bg-bad-wash p-4 text-sm text-bad">The payment arrived after the stock was released, and there wasn&apos;t enough left. Add stock and confirm it, or cancel and refund.</p>}
       <div className="mb-6 flex flex-wrap gap-2">{!["pending_payment", "expired"].includes(o.status) && <>{docs.some((d) => d.kind === "invoice") && <><PrintButton url={print + "invoice"}>Print bill</PrintButton><FileLink href={print + "invoice"}>Download bill</FileLink><PrintButton url={print + "invoice&size=thermal"}>Print 80 mm bill</PrintButton></>}<PrintButton url={print + "packing"}>Packing slip</PrintButton><PrintButton url={print + "label"}>Shipping label</PrintButton></>}</div>
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">

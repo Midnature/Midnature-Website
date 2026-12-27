@@ -12,13 +12,21 @@ import { serviceClient } from "@/lib/supabase/service";
 export async function sendOrderEmail(id: string) {
   if (!orderingAllowedHere() || !emailReady()) return false;
   const db = serviceClient();
-  const { data: o } = await db.from("orders").select("order_number, email, status, total_paise, payment_method, payment_status, is_test, shipping_address, payments(method, reference), order_items(product_name, variant_label, quantity), documents(number, kind)").eq("id", id).maybeSingle();
-  if (!o || o.status !== "confirmed") return false;
+  const { data: o } = await db.from("orders").select("kind, user_id, order_number, email, status, total_paise, payment_method, payment_status, is_test, shipping_address, payments(method, reference), order_items(product_name, variant_label, quantity), documents(number, kind)").eq("id", id).maybeSingle();
+  if (!o || o.status !== (o.kind === "membership" ? "delivered" : "confirmed")) return false;
   const { data: first } = await db.rpc("hit_rate_limit", { p_key: `order-email:${id}`, p_max: 1, p_window_seconds: 365 * 86400 });
   if (first !== true) return false; // the payment page and the webhook both end up here
   const { data: store } = await db.from("store_settings").select("support_email").single();
   const invoice = o.documents.find((d) => d.kind === "invoice");
   const paid = o.is_test ? " It was paid in test mode: no money was taken, and nothing will be sent." : o.payment_status === "paid" ? ` We have received your payment of ${rupees(o.total_paise)}${o.payments[0]?.reference ? ` (Razorpay reference ${o.payments[0].reference})` : ""}.` : ` Please keep ${rupees(o.total_paise)} ready to pay on delivery.`;
+  if (o.kind === "membership") {
+    const { data: m } = await db.from("memberships").select("member_no, membership_terms(order_id, starts_on, ends_on)").eq("user_id", o.user_id).maybeSingle();
+    const t = m?.membership_terms.find((x) => x.order_id === id);
+    return sendEmail({
+      kind: "club-welcome", to: o.email, replyTo: store?.support_email || SUPPORT_EMAIL, key: `order-${id}`, subject: "Welcome to the MIDNATURE Harvest Club",
+      text: `Hello ${o.shipping_address.full_name},\n\nYou're a member of the MIDNATURE Harvest Club.${o.is_test ? " This was a test payment: no money was taken." : ` We have received your payment of ${rupees(o.total_paise)}.`}\n\nMember ID: ${m?.member_no ?? ""}${t ? `\nFrom ${date(t.starts_on)} to ${date(t.ends_on)}` : ""}\n\nYour card, benefits and honey box:\n${siteUrl()}/account/club\n\nYour member price comes off by itself whenever you shop signed in. We won't charge you again: renewing is always your choice.${invoice ? `\n\nYour bill ${invoice.number}:\n${siteUrl()}/order/${id}?k=${billPass(id, 24 * 60)}` : ""}\n\nMIDNATURE`,
+    });
+  }
   return sendEmail({
     kind: "order",
     to: o.email, replyTo: store?.support_email || SUPPORT_EMAIL, key: `order-${id}`, subject: `Order ${o.order_number} is confirmed`,
@@ -59,7 +67,7 @@ export async function sendRefundEmail(refund: string) {
   const db = serviceClient();
   const { data: r } = await db.from("refunds").select("amount_paise, method, status, reference, order:orders(id, order_number, email, shipping_address)").eq("id", refund).maybeSingle();
   const o = r?.order as unknown as { id: string; order_number: string; email: string; shipping_address: { full_name: string } } | undefined;
-  if (!r || !o || r.status !== "processed") return false;
+  if (!r || !o || r.status !== "completed") return false;
   const { data: first } = await db.rpc("hit_rate_limit", { p_key: `refund-email:${refund}`, p_max: 1, p_window_seconds: 365 * 86400 });
   if (first !== true) return false;
   return sendEmail({ kind: "order-refund", to: o.email, replyTo: SUPPORT_EMAIL, key: `refund-${refund}`, subject: `Refund for order ${o.order_number}`, text: `Hello ${o.shipping_address.full_name},\n\nWe have refunded ${rupees(r.amount_paise)} for order ${o.order_number}.${r.method === "razorpay" ? " It goes back to the card, bank account or UPI you paid with. Banks usually take a few working days to show it." : ""}${r.reference ? `\nReference: ${r.reference}` : ""}\n\nMIDNATURE` });

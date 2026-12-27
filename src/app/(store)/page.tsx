@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, Camera, Check, Clock, Droplets, FileCheck2, FlaskConical, Leaf, PackageSearch, ReceiptText, ShieldCheck, Sparkles, Sprout, Wallet } from "lucide-react";
+import { ArrowRight, Camera, Clock, Droplets, FileCheck2, FlaskConical, Leaf, PackageSearch, ReceiptText, ShieldCheck, Sparkles, Sprout, Wallet } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
 import { Clouds, Comb, FlyingBee, Hexes, Mandala } from "@/components/decor";
@@ -17,9 +17,11 @@ import { WelcomeOffer } from "@/components/welcome-offer";
 import { RecipeCard } from "@/components/recipe-card";
 import { Reveal } from "@/components/reveal";
 import { NotifyMe } from "@/components/small-forms";
-import { getAllReviews, getCategories, getChatIntro, getLabReports, getPlans, getProducts, getRecipes, getStore, getUgcVideos, getWelcomeOffer } from "@/lib/catalog";
+import { getAllReviews, getCategories, getChatIntro, getLabReports, getProducts, getRecipes, getStore, getUgcVideos, getWelcomeOffer } from "@/lib/catalog";
+import { ClubSection } from "@/components/club-section";
+import { getClub } from "@/lib/club";
 import { siteUrl } from "@/lib/env";
-import { date, rupees } from "@/lib/format";
+import { date } from "@/lib/format";
 
 
 const STORY = [
@@ -42,7 +44,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const [{ settings }, categories, products, plans, recipes, reports, reviews, videos, offer, chat] = await Promise.all([getStore(), getCategories(), getProducts(), getPlans(), getRecipes(), getLabReports(), getAllReviews(), getUgcVideos(), getWelcomeOffer(), getChatIntro()]);
+  const [{ settings }, categories, products, club, recipes, reports, reviews, videos, offer, chat] = await Promise.all([getStore(), getCategories(), getProducts(), getClub(), getRecipes(), getLabReports(), getAllReviews(), getUgcVideos(), getWelcomeOffer(), getChatIntro()]);
   const inTree = (slug: string) => {
     const c = categories.find((x) => x.slug === slug);
     return c ? products.filter((p) => p.category.id === c.id || p.category.parent_id === c.id) : [];
@@ -97,6 +99,8 @@ export default async function Home() {
         </div>
       </section>
 
+      {club?.is_open && <ClubSection club={club} />}
+
       {combos.length > 0 && (
         <section className="relative overflow-hidden bg-white py-11 sm:py-16 lg:py-24">
           <Hexes className="top-4 right-6 hidden w-40 lg:block" />
@@ -131,29 +135,6 @@ export default async function Home() {
         </section>
       )}
 
-      {plans.length > 0 && (
-        <section id="club" className="relative overflow-hidden border-t border-line bg-sand/60 py-11 sm:py-16 lg:py-24">
-          <div className="wrap relative">
-            <Head mid kicker="Harvest Club" title="Subscribe & Save Every Month" text={<>Pause, skip or cancel any time. <strong className="rounded-full bg-gold-wash px-3 py-1 text-base font-bold whitespace-nowrap text-brand">Cash on delivery</strong></>} />
-            <ul className={`mx-auto mt-14 grid items-stretch gap-8 ${plans.length === 1 ? "max-w-md" : plans.length === 2 ? "max-w-4xl lg:grid-cols-2" : "lg:grid-cols-3"}`}>
-              {plans.map((p) => {
-                const hi = p.is_highlighted;
-                return (
-                  <li key={p.id} className={`relative flex flex-col rounded-3xl p-7 lg:p-9 ${hi ? "forest border-2 border-gold text-white" : "border border-line bg-white"}`}>
-                    {hi && <span className="absolute -top-4 left-1/2 -translate-x-1/2 rounded-full bg-gold px-5 py-1.5 text-xs font-bold tracking-wide whitespace-nowrap text-brand-dark uppercase">Our pick</span>}
-                    {p.kicker && <p className={`text-[0.8rem] font-bold tracking-wide uppercase ${hi ? "text-gold-light" : "text-moss"}`}>{p.kicker}</p>}
-                    <h3 className={`font-serif text-2xl font-bold ${hi ? "text-white" : "text-brand"}`}>{p.name}</h3>
-                    <p className="mt-4"><span className={`text-4xl font-bold ${hi ? "text-gold-light" : ""}`}>{rupees(p.variant.price_paise)}</span> <span className={hi ? "text-white/75" : "text-muted"}>/ {p.period_label}</span></p>
-                    {p.description && <p className={`mt-3 ${hi ? "text-white/85" : "text-muted"}`}>{p.description}</p>}
-                    <ul className="mt-6 mb-8 space-y-3">{p.features.map((f) => <li key={f} className="flex gap-3"><Check aria-hidden size={19} className="mt-0.5 shrink-0 text-gold" />{f}</li>)}</ul>
-                    {p.variant.available > 0 && settings.cod_enabled ? <Link href={`/club/${p.id}`} className={`mt-auto ${hi ? "pill-gold" : "pill-green"} rounded-xl!`}>Join {p.name}</Link> : <p className={`mt-auto rounded-xl border py-3 text-center font-semibold ${hi ? "border-white/25 text-white/80" : "border-line text-muted"}`}>Opening soon</p>}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
-      )}
 
       {story && (
         <section aria-labelledby="collection-story" className="bg-white py-11 sm:py-16 lg:py-24">

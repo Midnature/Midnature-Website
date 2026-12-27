@@ -1,7 +1,8 @@
 import { splitNote } from "@/lib/notebook";
 import "server-only";
-import { getCategories, getPlans, getProducts, getStore, type Product, type Variant } from "@/lib/catalog";
+import { getCategories, getProducts, getStore, type Product, type Variant } from "@/lib/catalog";
 import { quote } from "@/lib/checkout";
+import { getClub } from "@/lib/club";
 import { rupees } from "@/lib/format";
 import { serviceClient } from "@/lib/supabase/service";
 import { orderingOpen } from "@/lib/ordering";
@@ -44,7 +45,7 @@ export async function offers() {
   }));
 }
 
-const LINKS = { shop: ["/shop", "Shop everything", "सभी प्रोडक्ट"], cart: ["/cart", "Your cart", "आपका कार्ट"], checkout: ["/checkout", "Check out", "ऑर्डर करें"], shipping: ["/shipping-returns", "Shipping and returns", "डिलीवरी और वापसी"], lab: ["/lab-reports", "Lab reports", "लैब रिपोर्ट"], recipes: ["/recipes", "Recipes", "रेसिपी"], account: ["/account", "Your account", "आपका अकाउंट"], club: ["/#club", "Harvest Club", "Harvest Club"], contact: ["/contact", "Contact form", "संपर्क फ़ॉर्म"] } as const;
+const LINKS = { shop: ["/shop", "Shop everything", "सभी प्रोडक्ट"], cart: ["/cart", "Your cart", "आपका कार्ट"], checkout: ["/checkout", "Check out", "ऑर्डर करें"], shipping: ["/shipping-returns", "Shipping and returns", "डिलीवरी और वापसी"], lab: ["/lab-reports", "Lab reports", "लैब रिपोर्ट"], recipes: ["/recipes", "Recipes", "रेसिपी"], account: ["/account", "Your account", "आपका अकाउंट"], club: ["/harvest-club", "Harvest Club", "Harvest Club"], contact: ["/contact", "Contact form", "संपर्क फ़ॉर्म"] } as const;
 /** Buttons that send their text back as the next message. */
 const CHIP = {
   explore: { en: "Show me your products", hi: "प्रोडक्ट दिखाइए", hl: "Products dikhao" }, choose: { en: "Help me choose", hi: "चुनने में मदद करें", hl: "Choose karne mein help karo" }, offers: { en: "Any offers?", hi: "कोई ऑफ़र है?", hl: "Koi offer hai?" }, track: { en: "Track my order", hi: "मेरा ऑर्डर ट्रैक करें", hl: "Mera order track karo" }, human: { en: "Talk to a person", hi: "इंसान से बात करनी है", hl: "Insaan se baat karni hai" }, delivery: { en: "How does delivery work?", hi: "डिलीवरी कैसे होती है?", hl: "Delivery kaise hoti hai?" },
@@ -221,9 +222,9 @@ async function policies(c: Ctx): Promise<string[]> {
   else if (has("storage")) out.push(t({ en: "Keep honey at room temperature, away from sunlight, with the lid closed and a dry spoon. It doesn't need a fridge.", hi: "शहद को कमरे के तापमान पर, धूप से दूर, ढक्कन बंद करके रखें। फ्रिज की ज़रूरत नहीं।", hl: "Honey ko room temperature par, dhoop se door, dhakkan band karke rakhiye. Fridge ki zaroorat nahi." }));
   if (has("shelf")) { out.push(t({ en: "The best-before date is printed on the jar you receive. Tell me which product, and I'll check what's listed for it.", hi: "एक्सपायरी तारीख जार पर छपी होती है। प्रोडक्ट का नाम बताएँ तो देख लेते हैं।", hl: "Best before date jar par chhapi hoti hai. Product ka naam bataiye to check karte hain." })); }
   if (has("club")) {
-    const plans = await getPlans();
-    out.push(plans.length ? t({ en: "Harvest Club sends you honey on a schedule. You can skip, pause or cancel any time.", hi: "Harvest Club में शहद तय समय पर आता है। कभी भी रोकें या बंद करें।", hl: "Harvest Club mein honey schedule par aata hai. Kabhi bhi skip, pause ya cancel kijiye." }) + "\n" + plans.map((p) => `${p.name}: ${rupees(p.variant.price_paise)}, ${p.period_label}`).join("\n") : t({ en: "There's no subscription open right now.", hi: "अभी कोई सब्सक्रिप्शन नहीं है।", hl: "Abhi koi subscription nahi hai." }));
-    if (plans.length) link(c, "club");
+    const k = await getClub(), open = k?.is_open, p = k?.percent_off, r = k && rupees(k.price_paise);
+    out.push(open ? t({ en: `The MIDNATURE Harvest Club is ${r} a year, paid once. It doesn't renew by itself. Members get ${p}% off our honeys (or today's price, whichever is lower), cash on delivery, early access to new honey, offers for members, a birthday-month treat and their own membership card. Your price comes off by itself when you're signed in.`, hi: `MIDNATURE Harvest Club की सालाना सदस्यता ${r} है, एक बार भुगतान, अपने-आप रिन्यू नहीं होती। सदस्यों को शहद पर ${p}% छूट (या आज की कीमत, जो कम हो), कैश ऑन डिलीवरी, नए शहद पहले, खास ऑफ़र, जन्मदिन के महीने की छूट और मेंबरशिप कार्ड मिलता है।`, hl: `MIDNATURE Harvest Club ${r} saal ka hai, ek baar payment, apne aap renew nahi hota. Members ko honey par ${p}% off (ya aaj ka price, jo kam ho), cash on delivery, naye honey pehle, special offers, birthday month treat aur membership card milta hai.` }) : t({ en: "The Harvest Club isn't taking new members right now.", hi: "Harvest Club में अभी नए सदस्य नहीं लिए जा रहे।", hl: "Harvest Club mein abhi naye members nahi liye ja rahe." }));
+    if (open) link(c, "club");
   }
   if (has("recipe")) { out.push(t({ en: "We have simple recipes with honey and ghee here.", hi: "शहद और घी की आसान रेसिपी यहाँ हैं।", hl: "Honey aur ghee ki aasan recipes yahan hain." })); link(c, "recipes"); }
   if (has("invoice")) { out.push(t({ en: "Your invoice is in your account, under the order. If you ordered without signing in, our team can send it.", hi: "बिल आपके अकाउंट में ऑर्डर के साथ मिलेगा। बिना साइन इन किए ऑर्डर किया हो तो टीम भेज सकती है।", hl: "Bill aapke account mein order ke saath milega. Bina sign in ke order kiya ho to team bhej sakti hai." })); link(c, "account"); }

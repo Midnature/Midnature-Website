@@ -59,8 +59,19 @@ To go back: commit `87319fa` is the site before this, and it runs on the changed
 
 Backup & Recovery is built and waiting for its keys. Nothing is backed up until they're added.
 
+## Harvest Club (27 December 2026)
+
+One yearly membership, paid once with Razorpay. It starts only while a verified payment is being recorded, once for each order. Nothing renews, orders or charges by itself. The earlier plans with automatic cash on delivery orders are switched off; their empty tables stay.
+
+- Member price: the percentage off the full price, or today's price if lower. A code and the member price are never added together.
+- Cash on delivery: members with a membership running today and a confirmed email address. The database decides.
+- Monthly Honey Box: a wish list with a date. The member gets a reminder and buys it.
+- Payments made with test keys get papers numbered `TEST-…`, stay out of every report, and their memberships stop counting once the first real payment arrives.
+
+Database change: `20261227000300_harvest_club.sql`. To go back: commit `ae4fd17` runs on the changed database.
+
 ## Tests
 
-Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 194 database rules, the backup and restore cycle, types and lint.
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 227 database rules, the backup and restore cycle, types and lint.
 
 Run by hand in a browser against an isolated copy with invented records: orders, payments, courier bookings and emails with stand-ins for Razorpay, Shiprocket and Resend, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.

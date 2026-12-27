@@ -13,11 +13,13 @@ export function Totals({ q }: { q: Quote }) {
   return (
     <dl className="space-y-2 text-sm">
       {row("Items", rupees(q.subtotal))}
-      {q.discount > 0 && row(`Discount (${q.coupon_code})`, "-" + rupees(q.discount), "text-good")}
+      {q.discount > 0 && row(q.club_offer === "birthday" ? `Birthday month (${q.club_percent}%)` : q.club_offer ? "Harvest Club price" : `Discount (${q.coupon_code})`, "-" + rupees(q.discount), "text-good")}
       {row("Delivery", q.shipping ? rupees(q.shipping) : "Free")}
       {q.gst && !q.gst_included && row("GST", rupees(q.tax))}
       {row("Total", rupees(q.total), "border-t border-line pt-3 text-base font-semibold")}
       {q.gst && q.gst_included && <div className="text-xs text-muted">Includes GST of {rupees(q.tax)}</div>}
+      {q.club_note && <div className="text-xs text-muted">{q.club_note}</div>}
+      {q.club_could_save > 0 && !q.club_note && <div className="mt-1 rounded-xl bg-gold-wash p-3 text-sm">Harvest Club members save {rupees(q.club_could_save)} on this cart. <Link href="/harvest-club" className="link font-semibold">See the club</Link></div>}
     </dl>
   );
 }
@@ -54,7 +56,7 @@ export function CartLines({ q, cart }: { q: Quote; cart: { items: CartItem[] } }
                 <div className="flex justify-between gap-3"><Link href={`/products/${l.slug}`} className="display leading-snug hover:underline">{l.name}</Link><p className="font-semibold tabular-nums">{rupees(l.unit * item.quantity)}</p></div>
                 <p className="text-sm text-muted">{l.label}{l.mrp > l.unit && <>, <s>{rupees(l.mrp)}</s> {rupees(l.unit)}</>}</p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1"><Quantity value={item.quantity} max={problem ? Math.max(problem.available, 1) : 20} onChange={(n) => cartActions.setQuantity(l.variant_id, n)} name={l.name} /><button className="link min-h-9 text-sm" onClick={() => cartActions.setQuantity(l.variant_id, 0)}>Remove<span className="sr-only"> {l.name}</span></button></div>
-                {problem && <p role="alert" className="mt-2 text-sm text-bad">{problem.message}</p>}
+                {problem && <p role="alert" className="mt-2 text-sm text-bad">{problem.message}{problem.members_only && <>. <Link href="/harvest-club" className="link">See the club</Link></>}</p>}
               </div>
             </li>
           );

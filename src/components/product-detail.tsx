@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Minus, Play, Plus } from "lucide-react";
 import { NoPhoto, Price, percentOff } from "@/components/product-card";
 import { NotifyMe } from "@/components/small-forms";
+import Link from "@/components/link";
 import { cartActions } from "@/lib/cart";
+import { memberPrice } from "@/lib/club-price";
 import { rupees } from "@/lib/format";
 import type { Variant } from "@/lib/catalog";
 
@@ -38,7 +40,7 @@ export function Quantity({ value, max, onChange, name }: { value: number; max: n
   );
 }
 
-export function ProductBuy({ variants, soon, productId, name }: { variants: Variant[]; soon: string[]; productId: string; name: string }) {
+export function ProductBuy({ variants, soon, productId, name, club }: { variants: Variant[]; soon: string[]; productId: string; name: string; club?: { percent?: number; only?: string } }) {
   const router = useRouter();
   const [id, setId] = useState((variants.find((v) => v.available > 0) ?? variants[0]).id);
   const [n, setN] = useState(1);
@@ -47,6 +49,8 @@ export function ProductBuy({ variants, soon, productId, name }: { variants: Vari
   return (
     <div className="mt-6 rounded-3xl border border-gold/40 bg-white p-5 sm:mt-7 sm:p-7">
       <div className="flex flex-wrap items-center gap-3"><Price price={v.price_paise} mrp={v.mrp_paise} size="text-4xl" />{v.mrp_paise > v.price_paise && <span className="rounded-full bg-good-wash px-3 py-1 text-sm font-bold text-good">{percentOff(v.price_paise, v.mrp_paise)}% off, save {rupees(v.mrp_paise - v.price_paise)}</span>}</div>
+      {club?.only ? <p className="mt-4 rounded-xl bg-gold-wash p-3.5 text-sm">{club.only} Sign in with your member account to check out. <Link href="/harvest-club" className="link font-semibold">See the club</Link></p>
+        : !!club?.percent && memberPrice(v, club.percent) < v.price_paise && <p className="mt-3 text-sm"><strong className="text-good">{rupees(memberPrice(v, club.percent))}</strong> for <Link href="/harvest-club" className="link">Harvest Club members</Link></p>}
       <fieldset className="mt-6"><legend className="mb-2.5 font-semibold">Size</legend>
         <div className="flex flex-wrap gap-2.5">
           {variants.map((x) => (

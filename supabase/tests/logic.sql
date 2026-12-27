@@ -100,16 +100,16 @@ select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-000
 select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'COD not offered to a customer without a plan');
 select pg_temp.fails($q$select public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, null, 'a@b.in', '9876543210', pg_temp.addr('29','K'), 'cod', 54500, null, null)$q$, 'a guest asks for COD anyway', 'cash on delivery');
 select pg_temp.fails($q$select public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', 'asha@test.in', '9876543210', pg_temp.addr('29','K'), 'cod', 54500, null, null)$q$, 'a non-member asks for COD anyway', 'cash on delivery');
-insert into public.club_plans (id, variant_id, name, interval_days, is_active) values ('40000000-0000-0000-0000-0000000000aa', '30000000-0000-0000-0000-000000000001', 'Test plan', 30, true);
-insert into public.club_members (user_id, plan_id, email, phone, address, next_order_on) values ('00000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-0000000000aa', 'asha@test.in', '9876543210', '{}', '2099-01-01');
+insert into public.memberships (id, user_id, member_no, full_name, email) values ('50000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 'MNHC-TEST-0001', 'Asha Rao', 'asha@test.in');
+insert into public.membership_terms (id, membership_id, kind, starts_on, ends_on, reason, given_by) values ('51000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-00000000000b', 'complimentary', private.ist_date(now()), private.ist_date(now()) + 364, 'for the test', '00000000-0000-0000-0000-00000000000a');
 select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'COD not offered to a member whose email is unconfirmed');
 update auth.users set email_confirmed_at = now(), confirmation_sent_at = now() where id = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.ok((public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'COD offered to an active member');
-update public.club_members set status = 'paused' where user_id = '00000000-0000-0000-0000-00000000000b';
-select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'not while the plan is paused');
-update public.club_members set status = 'cancelled' where user_id = '00000000-0000-0000-0000-00000000000b';
+update public.membership_terms set starts_on = private.ist_date(now()) - 365, ends_on = private.ist_date(now()) - 1;
+select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'not the day after it ends');
+update public.membership_terms set starts_on = private.ist_date(now()), ends_on = private.ist_date(now()) + 364; update public.memberships set cancelled_at = now();
 select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'not after it is cancelled');
-update public.club_members set status = 'active' where user_id = '00000000-0000-0000-0000-00000000000b';
+update public.memberships set cancelled_at = null;
 update public.store_settings set cod_enabled = false;
 select pg_temp.ok(not (public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', null, null, '29') ->> 'cod_enabled')::boolean, 'and to nobody while COD is off in Settings');
 update public.store_settings set cod_enabled = true;
@@ -157,37 +157,101 @@ select pg_temp.fails($q$update public.documents set total_paise = 1$q$, 'edit an
 select pg_temp.fails($q$delete from public.documents$q$, 'delete an issued invoice', 'cannot be deleted');
 select pg_temp.fails($q$delete from public.audit_log$q$, 'erase the audit log', 'cannot be changed');
 
-delete from public.club_members where plan_id = '40000000-0000-0000-0000-0000000000aa';
--- ---- Harvest Club
-insert into public.products (id, category_id, slug, name, status, club_only) values ('20000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000001', 't-club', 'Refill', 'active', true);
+delete from public.membership_terms; delete from public.memberships;
+-- ---- Harvest Club, undone afterwards so the figures below stay easy to follow
+savepoint club;
+create function pg_temp.q(u uuid, code text, v text default '30000000-0000-0000-0000-000000000001', n integer default 1) returns jsonb language sql security definer as $$ select public.quote_cart(jsonb_build_array(jsonb_build_object('variant_id', v, 'quantity', n)), code, u, null, null, '29') $$;
+insert into public.products (id, category_id, slug, name, status, club_only) values ('20000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000001', 't-club', 'Member pack', 'active', true);
 insert into public.product_variants (id, product_id, label, sku, mrp_paise, selling_price_paise) values ('30000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000009', '500 g', 'CLUB1', 79900, 79900);
 select private.move_stock('30000000-0000-0000-0000-000000000009', 'opening', 2, 0, 0, 10000);
-insert into public.club_plans (id, variant_id, name, interval_days, is_active) values ('40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000009', 'Refill', 30, true);
-insert into public.coupons (code, kind, value, members_only) values ('CLUB15', 'percent', 15, true);
-select pg_temp.ok((select public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000009","quantity":1}]', null, null, null, null, null) #>> '{problems,0,message}' like '%no longer sold%'), 'club packs cannot be bought in the shop');
-select pg_temp.ok((select public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', 'CLUB15', '00000000-0000-0000-0000-00000000000c', null, null, null) ->> 'coupon_error' like '%members%'), 'member code refused before joining');
-select public.join_club('00000000-0000-0000-0000-00000000000c', '40000000-0000-0000-0000-000000000001', 'club@test.in', '9333333333', pg_temp.addr('29', 'Karnataka'));
-select pg_temp.fails($q$select public.join_club('00000000-0000-0000-0000-00000000000c', '40000000-0000-0000-0000-000000000001', 'club@test.in', '9333333333', pg_temp.addr('29', 'Karnataka'))$q$, 'join the same plan twice', 'already on this plan');
-select pg_temp.ok((select public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', 'CLUB15', '00000000-0000-0000-0000-00000000000c', null, null, null) ->> 'coupon_error' is null), 'member code works after joining');
-select pg_temp.ok(public.run_club_orders() = 0, 'nothing due yet');
-update public.club_members set next_order_on = current_date - 1 where plan_id = '40000000-0000-0000-0000-000000000001';
-select pg_temp.ok(public.run_club_orders() = 1, 'due delivery becomes an order');
-update public.club_members set next_order_on = current_date - 1 where plan_id = '40000000-0000-0000-0000-000000000001';
-select pg_temp.ok(public.run_club_orders() = 0, 'no stock: no order');
-select pg_temp.ok((select last_problem like '%out of stock%' and status = 'active' from public.club_members where plan_id = '40000000-0000-0000-0000-000000000001'), 'and the reason is kept for the admin');
+update public.products set club_discount = true where id = '20000000-0000-0000-0000-000000000001';
+create temp table old_mrp as select * from public.product_variants where id = '30000000-0000-0000-0000-000000000001'; update public.product_variants set mrp_paise = 49500, selling_price_paise = 49500, discount_kind = 'none', discount_value = 0 where id = '30000000-0000-0000-0000-000000000001';
+update public.products set club_discount = false where id <> '20000000-0000-0000-0000-000000000001';
+insert into public.coupons (code, kind, value, members_only) values ('CLUB15', 'percent', 15, true), ('TINY1', 'percent', 1, false);
+select pg_temp.ok(pg_temp.q(null, null, '30000000-0000-0000-0000-000000000009') #>> '{problems,0,message}' like '%only for Harvest Club%', 'member packs are refused to others');
+select pg_temp.ok(pg_temp.q('00000000-0000-0000-0000-00000000000c', 'CLUB15') ->> 'coupon_error' like '%members%', 'member code refused before joining');
+select pg_temp.ok((pg_temp.q('00000000-0000-0000-0000-00000000000c', null) ->> 'discount')::int = 0 and (pg_temp.q('00000000-0000-0000-0000-00000000000c', null) ->> 'club_could_save')::int > 0, 'no member price before joining, only what it would save');
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000000c';
+create function pg_temp.join(test boolean, price integer default 39900) returns jsonb language sql security definer as $$ select public.begin_membership('00000000-0000-0000-0000-00000000000c', 'club@test.in', 'Chitra Club', '9333333333', '27', 'Maharashtra', extract(month from private.ist_date(now()))::integer, price, test) $$;
+select pg_temp.fails($q$select pg_temp.join(false, 100)$q$, 'join at a made-up price', 'price has changed');
+insert into t select 'm1', pg_temp.join(false);
+select public.attach_razorpay_order((select (j ->> 'id')::uuid from t where k = 'm1'), 'order_M1');
+select pg_temp.ok((select pg_temp.join(false) ->> 'razorpay_order_id' = 'order_M1'), 'pressing Join twice reopens the same checkout');
+select pg_temp.ok((select count(*) = 0 from public.memberships), 'no membership before payment');
+select pg_temp.fails($q$select public.confirm_razorpay_payment('order_M1', 'pay_M1', 100, 0)$q$, 'a short membership payment', 'does not match');
+select public.confirm_razorpay_payment('order_M1', 'pay_M1', 39900, 900); select public.confirm_razorpay_payment('order_M1', 'pay_M1', 39900, 900);
+select pg_temp.ok((select count(*) = 1 and min(kind) = 'joined' and min(ends_on) = (private.ist_date(now()) + interval '12 months')::date - 1 from public.membership_terms), 'one verified payment starts exactly one year, however often it is reported');
+select pg_temp.ok((select member_no ~ '^MNHC-[2-9A-Z]{4}-[2-9A-Z]{4}$' and birth_month is not null from public.memberships), 'with its own member ID');
+select pg_temp.ok((select status = 'delivered' and payment_status = 'paid' from public.orders where razorpay_order_id = 'order_M1'), 'the order is complete');
+select pg_temp.ok((select data ->> 'title' = 'Tax Invoice' and tax_paise = round(39900 * 5 / 105.0) and total_paise = 39900 and (data ->> 'interstate')::boolean from public.documents where kind = 'invoice' and order_id = (select (j ->> 'id')::uuid from t where k = 'm1')), 'and has a GST invoice inside the 399');
+select pg_temp.fails($q$select pg_temp.join(false)$q$, 'joining again with a year ahead', 'already a member');
+-- prices
+select pg_temp.ok((select q ->> 'club_offer' = 'birthday' and (q ->> 'discount')::int = greatest(price_paise - round(greatest(mrp_paise, price_paise) * 0.85), 0) from (select pg_temp.q('00000000-0000-0000-0000-00000000000c', null) q) x, public.product_variants v where v.id = '30000000-0000-0000-0000-000000000001'), 'birthday month: 15% off the full price');
+update public.memberships set birth_month = 1 + extract(month from private.ist_date(now()))::integer % 12;
+select pg_temp.ok((select q ->> 'club_offer' = 'member' and (q ->> 'discount')::int = greatest(price_paise - round(greatest(mrp_paise, price_paise) * 0.9), 0) and (q ->> 'discount')::int > 0 from (select pg_temp.q('00000000-0000-0000-0000-00000000000c', null) q) x, public.product_variants v where v.id = '30000000-0000-0000-0000-000000000001'), 'other months: 10%');
+update public.product_variants set selling_price_paise = mrp_paise * 0.8 where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok((pg_temp.q('00000000-0000-0000-0000-00000000000c', null) ->> 'discount')::int = 0, 'a jar already 20% off gets nothing more: offers do not add up');
+update public.product_variants set selling_price_paise = 49500 where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok((pg_temp.q('00000000-0000-0000-0000-00000000000c', null, '30000000-0000-0000-0000-000000000002') ->> 'discount')::int = 0, 'products outside the club get no member price');
+select pg_temp.ok((select q ->> 'coupon_code' is null and q ->> 'club_note' like '%TINY1%' and q ->> 'club_offer' = 'member' from (select pg_temp.q('00000000-0000-0000-0000-00000000000c', 'TINY1') q) x), 'a smaller code gives way to the member price');
+select pg_temp.ok((select q ->> 'coupon_code' = 'CLUB15' and q ->> 'club_offer' is null and (q ->> 'discount')::int = round(49500 * 0.15) from (select pg_temp.q('00000000-0000-0000-0000-00000000000c', 'CLUB15') q) x), 'a bigger code replaces it, never on top');
+select pg_temp.ok(jsonb_array_length(pg_temp.q('00000000-0000-0000-0000-00000000000c', null, '30000000-0000-0000-0000-000000000009') -> 'problems') = 0, 'member packs open to members');
+update public.products set members_until = now() + interval '5 days' where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.ok(jsonb_array_length(pg_temp.q(null, null) -> 'problems') = 1 and jsonb_array_length(pg_temp.q('00000000-0000-0000-0000-00000000000c', null) -> 'problems') = 0, 'early access is for members');
+update public.products set members_until = now() - interval '1 minute' where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.ok(jsonb_array_length(pg_temp.q(null, null) -> 'problems') = 0, 'and then for everyone');
+-- the box
 select pg_temp.act('00000000-0000-0000-0000-00000000000b');
-select pg_temp.ok((select count(*) = 0 from public.club_members where plan_id = '40000000-0000-0000-0000-000000000001'), 'others cannot see a membership');
-select pg_temp.fails($q$select public.join_club(auth.uid(), '40000000-0000-0000-0000-000000000001', 'x@x.in', '9333333333', '{}')$q$, 'joining without the server', 'denied');
-select pg_temp.server();
-create temp table club_ids as select id from public.club_members; grant select on club_ids to authenticated;
-select pg_temp.act('00000000-0000-0000-0000-00000000000b');
-select pg_temp.fails($q$select public.set_club_membership((select id from club_ids), 'cancel')$q$, 'cancel someone else''s membership', 'not found');
+select pg_temp.fails($q$select public.save_honey_box('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', 1)$q$, 'a box without a membership', 'active Harvest Club');
+select pg_temp.ok((select count(*) = 0 from public.memberships) and (select count(*) = 0 from public.membership_terms), 'others cannot see a membership');
+select pg_temp.ok(public.my_membership() is null, 'and have none of their own');
+select pg_temp.fails($q$select public.begin_membership(auth.uid(), 'x@x.in', 'X Y', '9333333333', '29', 'K', 1, 39900, false)$q$, 'joining without the server', 'denied');
+select pg_temp.fails($q$insert into public.membership_terms (membership_id, kind, starts_on, ends_on) values ('50000000-0000-0000-0000-00000000000b', 'complimentary', now(), now())$q$, 'a customer writes their own membership', 'denied');
+select pg_temp.fails($q$select public.admin_give_membership('asha@test.in', 12, 'because I want it')$q$, 'a customer gives a free membership', 'Admin');
+select pg_temp.fails($q$select * from public.admin_members('', '', 10, 0)$q$, 'a customer lists members', 'Admin');
 select pg_temp.act('00000000-0000-0000-0000-00000000000c');
-select public.set_club_membership((select id from club_ids), 'cancel');
-select pg_temp.ok((select status = 'cancelled' from public.club_members), 'member can cancel');
+select pg_temp.ok((public.my_membership() ->> 'status') = 'active' and not (public.my_membership() ->> 'can_renew')::boolean, 'the member sees an active membership');
+select pg_temp.fails($q$select public.save_honey_box('[{"variant_id":"30000000-0000-0000-0000-000000000002","quantity":1}]', 1)$q$, 'something else in the box', 'our honeys');
+select public.save_honey_box('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":2}]', 2);
+select public.set_honey_box('pause'); select pg_temp.ok((select status = 'paused' from public.honey_boxes), 'box paused'); select public.set_honey_box('resume');
 select pg_temp.server();
-delete from public.club_members;
-do $x$ declare o record; begin for o in select id from public.orders where email = 'club@test.in' loop perform public.admin_cancel_order(o.id, 'test tidy', true); end loop; end $x$;
+select pg_temp.ok((select count(*) = 0 from public.orders where user_id = '00000000-0000-0000-0000-00000000000c' and kind = 'goods'), 'a box orders and charges nothing by itself');
+insert into t select 'boxed', public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":2}]', null, '00000000-0000-0000-0000-00000000000c', 'club@test.in', '9333333333', pg_temp.addr('29', 'Karnataka'), 'cod', (pg_temp.q('00000000-0000-0000-0000-00000000000c', null, '30000000-0000-0000-0000-000000000001', 2) ->> 'total')::int, null, null);
+select pg_temp.ok((select o.honey_box and o.club_offer = 'member' and o.discount_paise > 0 from public.orders o where id = (select (j ->> 'id')::uuid from t where k = 'boxed')) and (select next_on > private.ist_date(now()) + 50 from public.honey_boxes), 'the member buys it with COD at the member price, and its date moves on');
+select pg_temp.ok((select data ->> 'coupon_code' = 'Harvest Club' and (data ->> 'discount')::int > 0 from public.documents where kind = 'invoice' and order_id = (select (j ->> 'id')::uuid from t where k = 'boxed')), 'the invoice shows the member discount');
+-- admin
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select pg_temp.fails($q$select public.admin_give_membership('asha@test.in', 12, '')$q$, 'a free membership without a reason', 'Say why');
+select public.admin_give_membership('asha@test.in', 6, 'Winner of the launch draw');
+select pg_temp.ok((select count(*) = 1 from public.membership_terms where kind = 'complimentary' and price_paise = 0 and given_by is not null and reason like 'Winner%'), 'a free membership is recorded as one');
+select pg_temp.fails($q$insert into public.membership_terms (membership_id, kind, starts_on, ends_on, price_paise) select id, 'joined', now(), now(), 39900 from public.memberships limit 1$q$, 'an admin invents a paid membership', 'denied');
+select pg_temp.ok((select (s ->> 'active')::int = 2 and (s ->> 'revenue')::int = 39900 and (s ->> 'complimentary')::int = 1 from (select public.admin_club_stats() s) x), 'revenue counts the paid one only');
+select pg_temp.ok((select count(*) = 1 and min(status) = 'active' from public.admin_members('chitra', 'active', 50, 0)), 'member search');
+-- renewal, refund, cancel
+select pg_temp.server();
+update public.membership_terms set starts_on = starts_on - 340, ends_on = ends_on - 340 where kind = 'joined';
+insert into t select 'm2', pg_temp.join(false); select public.attach_razorpay_order((select (j ->> 'id')::uuid from t where k = 'm2'), 'order_M2');
+update public.orders set status = 'expired' where razorpay_order_id = 'order_M2';
+select public.confirm_razorpay_payment('order_M2', 'pay_M2', 39900, 900);
+select pg_temp.ok((select r.kind = 'renewal' and r.starts_on = j.ends_on + 1 from public.membership_terms r, public.membership_terms j where r.order_id = (select (j ->> 'id')::uuid from t where k = 'm2') and j.kind = 'joined'), 'a renewal follows on, even if its payment came late');
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+insert into t select 'mr', public.admin_begin_refund((select (j ->> 'id')::uuid from t where k = 'm2'), null, false, 39900, 'upi', 'changed their mind');
+select public.finish_refund((select (j ->> 'id')::uuid from t where k = 'mr'), 'U1');
+select pg_temp.ok((select ended_why = 'Refunded' from public.membership_terms where order_id = (select (j ->> 'id')::uuid from t where k = 'm2')), 'a full refund ends that year');
+select public.admin_cancel_membership((select id from public.memberships where email = 'club@test.in'), 'asked us to close it');
+select pg_temp.server();
+select pg_temp.ok((pg_temp.q('00000000-0000-0000-0000-00000000000c', null) ->> 'discount')::int = 0 and not (pg_temp.q('00000000-0000-0000-0000-00000000000c', null) ->> 'cod_enabled')::boolean, 'cancelled: no member price, no COD');
+-- test payments stay out of the books, and stop counting once real money has come in
+update public.payments set method = 'upi' where method = 'razorpay'; update public.memberships set cancelled_at = null;
+insert into t select 'sum', private.summary(private.ist_date(now()), private.ist_date(now())); create temp table was as select coalesce(max(last_number), 0) n from private.document_counters where kind = 'invoice';
+insert into t select 'm3', pg_temp.join(true); select public.attach_razorpay_order((select (j ->> 'id')::uuid from t where k = 'm3'), 'order_M3'); select public.confirm_razorpay_payment('order_M3', 'pay_M3', 39900, 900);
+select pg_temp.ok(private.active_member('00000000-0000-0000-0000-00000000000c') is not null, 'a test payment can be tried end to end');
+select pg_temp.ok((select max(last_number) from private.document_counters where kind = 'invoice') = (select n from was) and (select number like 'TEST-%' and status = 'cancelled' from public.documents where kind = 'invoice' and order_id = (select (j ->> 'id')::uuid from t where k = 'm3')), 'its paper takes no invoice number');
+select pg_temp.ok(private.summary(private.ist_date(now()), private.ist_date(now())) = (select j from t where k = 'sum'), 'and reports do not change');
+update public.payments set method = 'razorpay' where reference = 'pay_M1';
+select pg_temp.ok(private.active_member('00000000-0000-0000-0000-00000000000c') is null, 'and it ends with the first real payment');
+rollback to club;
+select pg_temp.server();
 update public.orders set user_id = null where email = 'club@test.in';
 
 -- ---- who sees which order
@@ -223,7 +287,8 @@ select public.attach_razorpay_order((select (j ->> 'id')::uuid from t where k = 
 update public.orders set expires_at = now() - interval '1 minute' where razorpay_order_id = 'order_T2';
 select pg_temp.ok(public.expire_unpaid_orders() = 1, 'one unpaid order expires');
 select pg_temp.ok((select reserved = 0 and stock = 4 from public.inventory where variant_id = '30000000-0000-0000-0000-000000000002'), 'unpaid hold is released');
-insert into public.club_members (user_id, plan_id, email, phone, address, next_order_on) values ('00000000-0000-0000-0000-00000000000b', '40000000-0000-0000-0000-0000000000aa', 'asha@test.in', '9876543210', '{}', '2099-01-01');
+insert into public.memberships (id, user_id, member_no, full_name, email) values ('50000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 'MNHC-TEST-0001', 'Asha Rao', 'asha@test.in') on conflict do nothing;
+insert into public.membership_terms (membership_id, kind, starts_on, ends_on, reason, given_by) values ('50000000-0000-0000-0000-00000000000b', 'complimentary', private.ist_date(now()), private.ist_date(now()) + 364, 'for the test', '00000000-0000-0000-0000-00000000000a');
 insert into t select 'cod2', public.place_order('[{"variant_id":"30000000-0000-0000-0000-000000000002","quantity":1}]', null, '00000000-0000-0000-0000-00000000000b', 'quick@test.in', '9000000002', pg_temp.addr('29', 'Karnataka'), 'cod', 134900, null, null);
 select pg_temp.ok(public.confirm_razorpay_payment('order_T2', 'pay_T2', 519600, 0) = 'on_hold', 'late payment with no stock is held, not lost');
 
@@ -333,17 +398,15 @@ select pg_temp.fails($q$delete from public.offline_bills$q$, 'an issued bill is 
 select pg_temp.ok((select count(*) = 0 from public.documents where number like 'MNS/%') and (select count(*) = 0 from public.orders where order_number like 'MNS%'), 'offline bills stay out of online orders and invoices');
 
 -- ---- a membership that has ended
-update public.club_members set status = 'active', ends_on = private.ist_date(now()) where user_id = '00000000-0000-0000-0000-00000000000b' and plan_id = '40000000-0000-0000-0000-0000000000aa';
+insert into public.coupons (code, kind, value, members_only) values ('CLUB15', 'percent', 15, true) on conflict do nothing;
+update public.membership_terms set starts_on = private.ist_date(now()) - 364, ends_on = private.ist_date(now());
 select pg_temp.ok(private.cod_member('00000000-0000-0000-0000-00000000000b'), 'COD on the last day of a membership');
-update public.club_members set ends_on = private.ist_date(now()) - 1 where user_id = '00000000-0000-0000-0000-00000000000b';
+update public.membership_terms set starts_on = starts_on - 1, ends_on = ends_on - 1;
 select pg_temp.ok(not private.cod_member('00000000-0000-0000-0000-00000000000b'), 'not the day after');
 select pg_temp.ok((select public.quote_cart('[{"variant_id":"30000000-0000-0000-0000-000000000001","quantity":1}]', 'CLUB15', '00000000-0000-0000-0000-00000000000b', null, null, null) ->> 'coupon_error' like '%members%'), 'nor the member coupon');
-update public.club_members set next_order_on = current_date - 1 where user_id = '00000000-0000-0000-0000-00000000000b';
-select public.run_club_orders();
-select pg_temp.ok((select next_order_on = current_date - 1 and last_problem is null from public.club_members where user_id = '00000000-0000-0000-0000-00000000000b'), 'and no more deliveries are ordered');
+select pg_temp.ok(public.run_club_orders() = 0, 'the old automatic deliveries are off for good');
 select pg_temp.act('00000000-0000-0000-0000-00000000000b');
-select pg_temp.fails($q$select public.admin_set_member_end((select id from public.club_members limit 1), '2099-01-01')$q$, 'a member extends their own plan', 'admin access');
-select pg_temp.fails($q$update public.club_members set ends_on = null$q$, 'or edits it directly', 'denied');
+select pg_temp.fails($q$update public.membership_terms set ends_on = '2099-01-01'$q$, 'a member extends their own year', 'denied');
 
 -- ---- Notify Me
 select pg_temp.server();

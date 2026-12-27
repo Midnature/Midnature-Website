@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   try {
     // Trying codes is limited, so nobody can guess their way to one.
     if (coupon && !(await withinLimit("coupon", 40, 600))) return Response.json({ error: "Too many tries. Wait a few minutes and try the code again." }, { status: 429 });
-    const user = coupon ? await getUser() : null;
+    const user = coupon || /(^|; )sb-[^=]*auth-token/.test(request.headers.get("cookie") ?? "") ? await getUser() : null; // members have their own prices
     const [priced, suggestions] = await Promise.all([
       quote(items, coupon ?? null, { user: user?.id, email: email ?? undefined, phone: phone ?? undefined, state: state ?? undefined }),
       parsed.data.suggest && items.length ? suggest(items.map((i) => i.variant_id)).catch(() => []) : undefined,

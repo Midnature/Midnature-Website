@@ -131,7 +131,7 @@ function A4({ doc }: { doc: Doc }) {
                 : [
                     ["Items", money(d.subtotal)],
                     ...(d.discount ? [[`Discount${d.coupon_code ? ` (${d.coupon_code})` : ""}`, "-" + money(d.discount)]] : []),
-                    ...(d.offline ? [] : [["Delivery", d.shipping ? money(d.shipping) : "Free"]]),
+                    ...(d.offline || d.membership ? [] : [["Delivery", d.shipping ? money(d.shipping) : "Free"]]),
                     ...(gst ? [[d.gst_included ? "GST included" : "GST", money(d.tax)]] : []),
                   ]
               ).map(([k, v]) => <View key={k} style={[s.between, { paddingVertical: 1.5 }]}><Text style={s.muted}>{k}</Text><Text>{v}</Text></View>)}
@@ -202,7 +202,7 @@ function Thermal({ doc }: { doc: Doc }) {
             <>
               <Line k="Items" v={money(d.subtotal)} />
               {!!d.discount && <Line k={`Discount${d.coupon_code ? ` ${d.coupon_code}` : ""}`} v={"-" + money(d.discount)} />}
-              {!d.offline && <Line k="Delivery" v={d.shipping ? money(d.shipping) : "Free"} />}
+              {!d.offline && !d.membership && <Line k="Delivery" v={d.shipping ? money(d.shipping) : "Free"} />}
             </>
           )}
           {d.gst && taxRows(doc).filter((t) => t.tax).map((t) =>

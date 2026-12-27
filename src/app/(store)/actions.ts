@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
@@ -8,8 +7,6 @@ import { addressSchema, firstIssue } from "@/lib/checkout";
 import { confirmAlert, readStop } from "@/lib/notify";
 import { cleanJpeg, dropPhoto, savePhoto } from "@/lib/review-photo";
 import { billPass, rememberOrder, mayOpenBill } from "@/lib/order-access";
-import { orderingOpen } from "@/lib/ordering";
-import { PREVIEW_MESSAGE } from "@/lib/preview-message";
 import { dbMessage, withinLimit, type FormState } from "@/lib/server-utils";
 import { userClient } from "@/lib/supabase/server";
 import { serviceClient } from "@/lib/supabase/service";
@@ -153,23 +150,27 @@ export async function stopAlert(_: FormState, f: FormData): Promise<FormState> {
   return error ? { error: dbMessage(error) } : { ok: "Done. You won't hear from us about this product." };
 }
 
-export async function joinClub(_: FormState, f: FormData): Promise<FormState> {
-  const { user } = await me();
-  if (!(await orderingOpen())) return { error: PREVIEW_MESSAGE };
-  const plan = z.uuid().safeParse(f.get("plan"));
-  const a = addressSchema.safeParse(Object.fromEntries(f));
-  if (!plan.success) return { error: "Choose a plan" };
-  if (!a.success) return { error: firstIssue(a.error) };
-  if (!(await withinLimit("club", 6, 3600))) return { error: "Too many tries. Try again in an hour." };
-  const { data, error } = await serviceClient().rpc("join_club", { p_user: user.id, p_plan: plan.data, p_email: user.email, p_phone: a.data.phone, p_address: a.data });
-  if (error) return { error: dbMessage(error) };
-  revalidatePath("/", "layout");
-  redirect(`/order/${data.id}`);
-}
-
-export async function clubAction(_: FormState, f: FormData): Promise<FormState> {
+const boxItems = z.array(z.object({ variant_id: z.uuid(), quantity: z.number().int().min(1).max(6) })).min(1, "Choose at least one jar").max(8, "Choose up to 8 different jars");
+export async function saveHoneyBox(_: FormState, f: FormData): Promise<FormState> {
   const { db } = await me();
-  const { error } = await db.rpc("set_club_membership", { p_member: String(f.get("id")), p_action: String(f.get("do")) });
-  revalidatePath("/account");
+  let raw: unknown = null;
+  try { raw = JSON.parse(String(f.get("items"))); } catch {}
+  const items = boxItems.safeParse(raw);
+  if (!items.success) return { error: firstIssue(items.error) };
+  const { error } = await db.rpc("save_honey_box", { p_items: items.data, p_every: Number(f.get("every")) });
+  revalidatePath("/account/club");
+  return error ? { error: dbMessage(error) } : { ok: "Your box is saved. Nothing has been ordered or charged." };
+}
+export async function honeyBoxAction(_: FormState, f: FormData): Promise<FormState> {
+  const { db } = await me();
+  const { error } = await db.rpc("set_honey_box", { p_action: String(f.get("do")) });
+  revalidatePath("/account/club");
+  return error ? { error: dbMessage(error) } : null;
+}
+export async function saveBirthMonth(_: FormState, f: FormData): Promise<FormState> {
+  const { db } = await me(), month = Number(f.get("month"));
+  if (!Number.isInteger(month) || month < 1 || month > 12) return { error: "Choose a month" };
+  const { error } = await db.rpc("set_birth_month", { p_month: month });
+  revalidatePath("/account/club");
   return error ? { error: dbMessage(error) } : null;
 }

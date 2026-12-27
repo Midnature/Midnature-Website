@@ -19,6 +19,7 @@ const policy = [
 const nextConfig: NextConfig = {
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", deviceSizes: [480, 960, 1600], imageSizes: [] },
+  async redirects() { return [{ source: "/club/:path*", destination: "/harvest-club", permanent: false }]; },
   async headers() {
     return [
       {

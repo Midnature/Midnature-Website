@@ -11,13 +11,13 @@ export type Product = {
   badge: string | null; origin: string | null; status: "active" | "out_of_stock" | "coming_soon"; video_url: string | null; is_featured: boolean; sort_order: number; seo_title: string | null; seo_description: string | null; updated_at: string;
   category: { id: string; slug: string; name: string; parent_id: string | null };
   images: { url: string; alt: string; sort_order: number }[]; variants: Variant[];
-  tagline: string | null; highlights: string[]; story_image_url: string | null; coming_sizes: string[]; contents: Inside[];
+  tagline: string | null; highlights: string[]; story_image_url: string | null; coming_sizes: string[]; contents: Inside[]; club_only: boolean; club_discount: boolean; members_until: string | null;
 };
 /** One honey inside a combo or basket. */
 export type Inside = { quantity: number; size_label: string; sort_order: number; item: { slug: string; name: string; tagline: string | null; short_description: string | null } };
 export type Category = { id: string; parent_id: string | null; slug: string; name: string; description: string | null; image_url: string | null };
 
-const SELECT = `id, slug, name, brand, short_description, description, ingredients, storage_info, shelf_life, badge, origin, status, video_url, is_featured, sort_order, seo_title, seo_description, updated_at, tagline, highlights, story_image_url, coming_sizes,
+const SELECT = `id, slug, name, brand, short_description, description, ingredients, storage_info, shelf_life, badge, origin, status, video_url, is_featured, sort_order, seo_title, seo_description, updated_at, tagline, highlights, story_image_url, coming_sizes, club_only, club_discount, members_until,
   contents:product_contents!product_contents_product_id_fkey(quantity, size_label, sort_order, item:products!product_contents_item_id_fkey(slug, name, tagline, short_description)),
   category:categories!inner(id, slug, name, parent_id), images:product_images(url, alt, sort_order), variants:product_variants(id, label, sku, price_paise, mrp_paise, available, weight_grams, sort_order)`;
 
@@ -28,6 +28,8 @@ const tidy = (p: Product) => {
   if (p.status === "out_of_stock") p.variants.forEach((v) => (v.available = 0));
   return p;
 };
+/** Not in the shop itself: packs for members, and new honeys members see first. */
+export const forMembers = (p: Product) => p.club_only || (!!p.members_until && Date.parse(p.members_until) > Date.now());
 const sellable = (p: Product) => p.status === "coming_soon" || p.variants.length > 0;
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }) {
@@ -39,10 +41,13 @@ export async function getProducts(opts: { categoryIds?: string[]; featured?: boo
   let q = publicClient().from("products").select(SELECT).eq("club_only", false).order("sort_order").order("name");
   if (opts.categoryIds) q = q.in("category_id", opts.categoryIds);
   if (opts.featured) q = q.eq("is_featured", true);
-  return (check(await q) as unknown as Product[]).map(tidy).filter(sellable);
+  return (check(await q) as unknown as Product[]).map(tidy).filter((p) => sellable(p) && !forMembers(p));
+}
+export async function getClubProducts() {
+  return (check(await publicClient().from("products").select(SELECT).or(`club_only.eq.true,members_until.gt.${new Date().toISOString()}`).neq("status", "coming_soon").order("sort_order").order("name")) as unknown as Product[]).map(tidy).filter(sellable);
 }
 export async function getProduct(slug: string) {
-  const p = check(await publicClient().from("products").select(SELECT).eq("slug", slug).eq("club_only", false).maybeSingle()) as unknown as Product | null;
+  const p = check(await publicClient().from("products").select(SELECT).eq("slug", slug).maybeSingle()) as unknown as Product | null;
   return p && sellable(tidy(p)) ? p : null;
 }
 export const getCategories = async () =>
@@ -59,10 +64,6 @@ export async function getStore() {
 export async function getReviews(productId: string) {
   return check(await publicClient().from("reviews").select("id, display_name, location, image_url, rating, body, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(50)) ?? [];
 }
-
-export type Plan = { id: string; kicker: string | null; name: string; period_label: string; description: string | null; features: string[]; is_highlighted: boolean; variant: { price_paise: number; available: number } };
-export const getPlans = async () =>
-  ((check(await publicClient().from("club_plans").select("id, kicker, name, period_label, description, features, is_highlighted, variant:product_variants(price_paise, available)").order("sort_order")) ?? []) as unknown as Plan[]).filter((p) => p.variant);
 
 export type Recipe = { id: string; slug: string; title: string; minutes: number; kind: string; summary: string; image_url: string | null; ingredients: string[]; steps: string[] };
 export const getRecipes = async () => (check(await publicClient().from("recipes").select("id, slug, title, minutes, kind, summary, image_url, ingredients, steps").order("sort_order")) ?? []) as Recipe[];

@@ -43,7 +43,7 @@ export function rank(products: Row[], inCart: string[]): Suggestion[] {
 export async function suggest(inCart: string[]): Promise<Suggestion[]> {
   const { data, error } = await publicClient().from("products")
     .select("id, slug, name, status, is_featured, category:categories!inner(id, slug, parent_id), images:product_images(url, sort_order), variants:product_variants(id, label, price_paise, mrp_paise, available, sort_order)")
-    .eq("club_only", false).order("sort_order").order("name");
+    .eq("club_only", false).or(`members_until.is.null,members_until.lte.${new Date().toISOString()}`).order("sort_order").order("name");
   if (error) { console.error("No suggestions", error.message); return []; }
   return rank(data as unknown as Row[], inCart);
 }

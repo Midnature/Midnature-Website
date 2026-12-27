@@ -23,7 +23,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ id: s
   const done = (said ?? []).map((r) => r.product_id as string);
   return (
     <Page>
-      <PageHead title={statusLabel(o.status)} back={{ href: "/account", label: "Your account" }} />
+      <PageHead title={o.kind === "membership" && o.status === "delivered" ? "Harvest Club membership" : statusLabel(o.status)} back={{ href: "/account", label: "Your account" }} />
       <p className="mb-6 text-muted">Order {o.order_number}, {date(o.created_at)}, {method(o.payment_method)}</p>
       <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
         <div className="space-y-6"><Panel title="Items"><OrderSummary items={o.order_items} order={o} /></Panel>
@@ -31,7 +31,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ id: s
         </div>
         <div className="space-y-6">
           <Panel title="Progress"><div className="space-y-3"><Tracking order={o} /><Timeline events={o.order_events.sort((x: { id: number }, y: { id: number }) => x.id - y.id)} /></div></Panel>
-          <Panel title="Delivery address"><address className="text-sm not-italic">{a.full_name}<br />{[a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).join(", ")}<br />{a.phone}</address></Panel>
+          {o.kind !== "membership" && <Panel title="Delivery address"><address className="text-sm not-italic">{a.full_name}<br />{[a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).join(", ")}<br />{a.phone}</address></Panel>}
           {o.documents.length > 0 && <Panel title="Documents"><ul className="space-y-2 text-sm">{o.documents.map((d: { id: string; kind: string; number: string; status: string }) => <li key={d.id}><FileLink className="link" href={`/account/documents/${d.id}`}>{label(d.kind)} {d.number}</FileLink>{d.status === "cancelled" && " (cancelled)"}</li>)}</ul></Panel>}
         </div>
       </div>
