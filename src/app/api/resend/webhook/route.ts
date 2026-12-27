@@ -15,9 +15,14 @@ function signed(raw: string, h: Headers) {
 export async function POST(request: Request) {
   const raw = await request.text();
   if (!signed(raw, request.headers)) return new Response("Invalid signature", { status: 401 });
-  const e = JSON.parse(raw) as { type?: string; data?: { email_id?: string; bounce?: { message?: string } } }, news = NEWS[e.type ?? ""], id = e.data?.email_id;
+  const e = JSON.parse(raw) as { type?: string; created_at?: string; data?: { email_id?: string; bounce?: { message?: string } } }, news = NEWS[e.type ?? ""], id = e.data?.email_id;
   if (!news || !id) return new Response("ok");
-  let q = serviceClient().from("email_log").update({ delivery: news, ...(news === "bounced" && { detail: (e.data?.bounce?.message ?? "The address refused it").slice(0, 200) }) }).eq("provider_id", id);
+  const db = serviceClient();
+  const { data: known, error: e1 } = await db.from("email_log").select("id").eq("provider_id", id).limit(1);
+  if (e1) { console.error("Delivery news not read", e1.message); return new Response("Try again", { status: 500 }); }
+  // Resend can be quicker than our own note of the email's number. Ask it to come back; older strangers aren't ours.
+  if (!known.length) return Date.now() - Date.parse(e.created_at ?? "") < 120e3 ? new Response("Not written down yet", { status: 503 }) : new Response("ok");
+  let q = db.from("email_log").update({ delivery: news, ...(news === "bounced" && { detail: (e.data?.bounce?.message ?? "The address refused it").slice(0, 200) }) }).eq("provider_id", id);
   // News can come out of order: "delayed" and "delivered" never hide something worse or later.
   if (news === "delayed") q = q.is("delivery", null);
   if (news === "delivered") q = q.or("delivery.is.null,delivery.eq.delayed");

@@ -82,4 +82,6 @@ Order emails now show products, prices, address, payment and tracking (`src/lib/
 
 Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 235 database rules, the backup and restore cycle, types and lint.
 
+After each publish, Actions > Live site asks the real site from outside: domains, pages, and that every forged webhook is refused.
+
 Run by hand in a browser against an isolated copy with invented records: orders, payments, courier bookings and emails with stand-ins for Razorpay, Shiprocket and Resend, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.

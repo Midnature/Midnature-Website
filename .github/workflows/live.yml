@@ -1,0 +1,34 @@
+name: Live site
+# After each publish: asks the real site, from outside, whether its doors are shut and its addresses lead home.
+# It holds no keys, places no order and sends no email. Every forged message here must be refused.
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: sleep 200 # Cloudflare publishes at the same time
+        if: github.event_name == 'push'
+      - run: |
+          S=https://midnature.com; bad=0
+          say() { if [ "$2" = "$3" ]; then echo "::notice title=ok::$1 ($2)"; else echo "::error title=FAILED::$1: got $2, wanted $3"; bad=1; fi; }
+          code() { curl -s -o /dev/null -m 20 -w '%{http_code}' "$@"; }
+          J='content-type: application/json'; NOW=$(date +%s); X=$(printf '0%.0s' $(seq 64))
+          for h in www.midnature.com midnature.in www.midnature.in; do say "$h leads home" "$(curl -s -o /dev/null -m 20 -w '%{redirect_url}' "https://$h/shop?a=1")" "$S/shop?a=1"; done
+          for p in / /shop /checkout /harvest-club /track; do say "page $p" "$(code $S$p)" 200; done
+          PAY='{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_x","order_id":"order_x"}}}}'
+          say "Razorpay webhook, unsigned" "$(code -X POST -H "$J" -d "$PAY" $S/api/razorpay/webhook)" 401
+          say "Razorpay webhook, forged" "$(code -X POST -H "$J" -H "x-razorpay-signature: $X" -d "$PAY" $S/api/razorpay/webhook)" 401
+          say "Razorpay webhook, signed with an empty key" "$(code -X POST -H "$J" -H "x-razorpay-signature: $(printf %s "$PAY" | openssl dgst -sha256 -hmac '' | sed 's/.* //')" -d "$PAY" $S/api/razorpay/webhook)" 401
+          say "payment page, forged" "$(code -X POST -H "$J" -d "{\"razorpay_order_id\":\"order_x\",\"razorpay_payment_id\":\"pay_x\",\"razorpay_signature\":\"$X\"}" $S/api/razorpay/verify)" 400
+          M='{"type":"email.bounced","data":{"email_id":"x"}}'
+          say "Resend webhook, unsigned" "$(code -X POST -H "$J" -d "$M" $S/api/resend/webhook)" 401
+          say "Resend webhook, forged" "$(code -X POST -H "$J" -H 'svix-id: msg_x' -H "svix-timestamp: $NOW" -H 'svix-signature: v1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' -d "$M" $S/api/resend/webhook)" 401
+          say "courier webhook, no secret" "$(code -X POST -H "$J" -d '{"awb":"x","shipment_status_id":7}' $S/api/courier/updates)" 401
+          say "admin asks to sign in" "$(curl -s -o /dev/null -m 20 -w '%{redirect_url}' $S/admin | cut -d'?' -f1)" "$S/login"
+          say "nightly job is closed" "$(code $S/api/cron/nightly)" 404
+          T=$(curl -s -m 20 $S/api/status); echo "::notice title=status::$T"
+          exit $bad
