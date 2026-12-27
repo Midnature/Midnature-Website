@@ -1,5 +1,5 @@
 "use client";
-import { ShoppingBag, Star, Zap } from "lucide-react";
+import { ChevronDown, ShoppingBag, Star, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,16 @@ export function ProductCard({ product: p, rating }: { product: Product; rating?:
         <div className="mt-auto pt-3 sm:pt-4">
           {soon ? <NotifyMe productId={p.id} name={p.name} /> : (
             <>
-              <fieldset className={`grid gap-1.5 sm:gap-2 ${p.variants.length > 3 ? "grid-cols-2" : "auto-cols-fr grid-flow-col"}`}><legend className="sr-only">Size of {p.name}</legend>
+              {p.variants.length > 1 && (
+                <label className="relative block sm:hidden"><span className="sr-only">Size of {p.name}</span>
+                  {/* 16 px text, or iPhones zoom in when it is tapped. */}
+                  <select className="field appearance-none truncate rounded-xl! py-2! pr-8! pl-3! text-base font-semibold" value={id} onChange={(e) => setId(e.target.value)}>
+                    {p.variants.map((x) => <option key={x.id} value={x.id}>{x.label.split(" (")[0]}{x.id !== id && x.available <= 0 ? " (out of stock)" : ""}</option>)}
+                  </select>
+                  <ChevronDown aria-hidden size={17} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-honey" />
+                </label>
+              )}
+              <fieldset className={`grid gap-1.5 sm:gap-2 ${p.variants.length > 1 ? "max-sm:hidden" : ""} ${p.variants.length > 3 ? "grid-cols-2" : "auto-cols-fr grid-flow-col"}`}><legend className="sr-only">Size of {p.name}</legend>
                 {p.variants.slice(0, 4).map((x) => (
                   <label key={x.id} className="grid min-h-9 place-items-center rounded-xl border border-line bg-sand px-1 text-center text-[0.76rem] sm:min-h-10 sm:px-2 sm:text-[0.85rem] font-semibold transition-colors hover:border-gold has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-gold">
                     <input type="radio" className="sr-only" name={`size-${p.id}`} checked={x.id === id} onChange={() => setId(x.id)} />{x.label.split(" (")[0]}
