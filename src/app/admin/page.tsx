@@ -16,9 +16,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { supabase: db } = await requireAdmin();
   const [rep, months, todo, orders, payments, refunds] = await Promise.all([
     db.rpc("admin_report", { p_from: r.from, p_to: r.to, p_sections: ["summary", "products", "inventory"] }).then(must), db.rpc("admin_months", { p_count: 12 }).then(must), db.rpc("admin_attention").then(must),
-    db.from("orders").select("id, order_number, created_at, status, total_paise, shipping_address").not("status", "in", "(expired,pending_payment)").order("created_at", { ascending: false }).limit(6).then(must),
-    db.from("payments").select("id, amount_paise, method, received_at, order:orders(id, order_number)").order("received_at", { ascending: false }).limit(8).then(must),
-    db.from("refunds").select("id, amount_paise, method, completed_at, order:orders(id, order_number)").eq("status", "completed").order("completed_at", { ascending: false }).limit(8).then(must),
+    db.from("orders").select("id, order_number, created_at, status, total_paise, shipping_address").eq("is_test", false).not("status", "in", "(expired,pending_payment)").order("created_at", { ascending: false }).limit(6).then(must),
+    db.from("payments").select("id, amount_paise, method, received_at, order:orders!inner(id, order_number)").eq("order.is_test", false).order("received_at", { ascending: false }).limit(8).then(must),
+    db.from("refunds").select("id, amount_paise, method, completed_at, order:orders!inner(id, order_number)").eq("order.is_test", false).eq("status", "completed").order("completed_at", { ascending: false }).limit(8).then(must),
   ]);
   const { summary: s, products, inventory } = rep as Required<ReportData>;
   const low = inventory.filter((i) => i.low);

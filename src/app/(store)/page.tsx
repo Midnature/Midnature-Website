@@ -189,15 +189,15 @@ export default async function Home() {
           <div className="flex flex-col">
             <p className="kicker">From our table to yours</p>
             <h2 className="display mt-2 text-2xl sm:mt-3 sm:text-3xl lg:text-4xl">{reviews.latest.length ? "Every review is from a buyer" : "Be our first story"}</h2>
-              <div className="relative mt-5 flex min-h-72 sm:mt-7 sm:min-h-80 flex-1 items-end overflow-hidden rounded-3xl bg-brand"><Image src="/images/pour.jpg" alt="Honey pouring from a wooden dipper into a MIDNATURE jar" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover object-[80%_50%]" /><div className="absolute inset-0 bg-linear-to-t from-brand-dark/95 via-brand-dark/70 to-transparent sm:from-brand-dark/90 sm:via-brand-dark/25" /><div className="relative p-5 text-white sm:p-8"><p className="max-w-sm sm:text-lg leading-relaxed">Only people who have bought and received a jar can leave a review here, so every one you read will be real.</p><Link href="/collections/honey" className="pill-gold mt-5">Choose your jar</Link></div></div>
+              <div className="relative mt-5 flex min-h-72 sm:mt-7 sm:min-h-80 flex-1 items-end overflow-hidden rounded-3xl bg-brand"><Image src="/images/pour.jpg" alt="Honey pouring from a wooden dipper into a MIDNATURE jar" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover object-[80%_50%]" /><div className="absolute inset-0 bg-linear-to-t from-brand-dark/95 via-brand-dark/70 to-transparent sm:from-brand-dark/90 sm:via-brand-dark/25" /><div className="relative p-5 text-white sm:p-8"><p className="max-w-sm sm:text-lg leading-relaxed">Only people who have bought a jar can leave a review here, so every one you read will be real.</p><Link href="/collections/honey" className="pill-gold mt-5">Choose your jar</Link></div></div>
           </div>
         </div>
         <ul className="wrap relative mt-8 grid grid-cols-2 gap-x-4 overflow-hidden sm:mt-14 sm:gap-px lg:grid-cols-4">{trust.map(({ icon: Icon, t, d }) => <li key={t} className="flex items-start gap-3 border-t border-line py-4 max-sm:flex-col max-sm:gap-2 sm:items-center sm:gap-4 sm:py-5"><span className="grid size-10 sm:size-12 shrink-0 place-items-center rounded-full bg-gold-wash text-honey"><Icon aria-hidden size={21} /></span><span><strong className="block">{t}</strong><span className="text-sm text-muted">{d}</span></span></li>)}</ul>
       </section>
 
       {reviews.latest.length > 0 && (
-        <section id="reviews" className="wrap py-11 sm:py-16">
-          <Rail label="reviews" head={<Head kicker="From our table to yours" title="Real Stories From Our Harvest Family" />}>{reviews.latest.map((r) => <li key={r.id} className="w-[17.5rem] max-w-[82vw] shrink-0 sm:w-[21rem]"><ReviewCard r={r} /></li>)}</Rail>
+        <section id="reviews" className="wrap overflow-hidden py-11 sm:py-16">
+          <Rail label="customer reviews" brick={reviews.latest.length > 3} head={<Head kicker="From our table to yours" title="Loved by Our Customers" />}>{reviews.latest.map((r) => <li key={r.id} className="w-[17.5rem] max-w-[82vw] shrink-0 sm:w-[21rem]"><ReviewCard r={r} /></li>)}</Rail>
         </section>
       )}
       {videos.length > 0 && (

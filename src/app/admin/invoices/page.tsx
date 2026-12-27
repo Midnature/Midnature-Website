@@ -12,7 +12,7 @@ type Row = { id: string; kind: string; number: string; status: string; issued_at
 export default async function Invoices({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; kind?: string }> }) {
   const s = await searchParams, r = range(s);
   const { supabase: db } = await requireAdmin();
-  let q = db.from("documents").select("id, kind, number, status, issued_at, tax_paise, total_paise, gst_applied, order:orders(id, order_number, shipping_address)").gte("issued_at", `${r.from}T00:00:00+05:30`).lte("issued_at", `${r.to}T23:59:59.999+05:30`);
+  let q = db.from("documents").select("id, kind, number, status, issued_at, tax_paise, total_paise, gst_applied, order:orders!inner(id, order_number, shipping_address)").eq("order.is_test", false).gte("issued_at", `${r.from}T00:00:00+05:30`).lte("issued_at", `${r.to}T23:59:59.999+05:30`);
   if (s.kind) q = q.eq("kind", s.kind);
   const { data, error } = await q.order("issued_at", { ascending: false }).limit(1000);
   if (error) throw new Error(error.message);

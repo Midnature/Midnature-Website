@@ -140,7 +140,7 @@ All three values go in Cloudflare > Workers & Pages > `midnature-website` > **Se
 1. **Webhooks > Add**: URL `https://your-domain/api/razorpay/webhook`, your webhook secret, and these events: `payment.authorized`, `payment.captured`, `order.paid`, `refund.processed`, `refund.failed`. Test mode and Live mode each need their own webhook.
 2. Set payments to **capture automatically**.
 3. Admin > Settings shows **TEST MODE** or **LIVE**. Orders paid with test keys are marked as tests, say so to the customer, and can't be shipped.
-4. After adding live keys, make one small real order and refund it from the admin.
+4. After adding live keys, make one small real order and refund it from the admin. Refunds come out of your Razorpay balance, and Razorpay keeps its fee from each payment, so a full refund is refused while the balance is lower than the order's total.
 
 An order becomes paid only after the server has checked Razorpay's signature and asked Razorpay about that payment. The browser saying "paid" is never enough, and the same payment can't count twice.
 

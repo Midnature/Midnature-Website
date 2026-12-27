@@ -80,6 +80,8 @@
   .rail { @apply relative flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 lg:gap-7; scrollbar-width: none; }
   .rail::-webkit-scrollbar { display: none; }
   .rail > * { @apply snap-start; }
+  .brick { @apply grid grid-flow-col grid-rows-[auto_auto] items-stretch gap-4 pr-40 lg:gap-5; }
+  .brick > :nth-child(even) { @apply relative left-32 snap-align-none sm:left-40; }
   .prose-x { @apply max-w-[68ch] space-y-4 leading-relaxed text-muted; }
   .prose-x h2 { @apply display pt-6 text-xl; }
   .prose-x ul { @apply list-disc space-y-1.5 pl-5 marker:text-gold; }

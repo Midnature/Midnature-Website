@@ -99,8 +99,8 @@ export async function refundOrder(_: FormState, f: FormData): Promise<FormState>
     return rz.status === "failed" ? { error: "Razorpay couldn't complete the refund. Nothing was returned." } : { ok: rz.status === "processed" ? "Refunded through Razorpay and credit note issued" : "Razorpay is processing the refund. The credit note follows when it finishes.", at: Date.now() };
   } catch (e) {
     if (e instanceof RazorpayError && e.definite) {
-      await serviceClient().rpc("fail_refund", { p_refund: r.id, p_message: e.message });
-      return { error: `Razorpay refused the refund: ${e.message}` };
+      await serviceClient().rpc("fail_refund", { p_refund: r.id, p_message: `${e.message} (${e.code})` });
+      return { error: `Razorpay refused the refund: ${e.message}. Nothing was sent back.${/balance|invalid request/i.test(e.message) ? " This happens when your Razorpay balance is lower than the refund, because fees come off each payment. Check Balances in Razorpay, then try again or refund a smaller amount." : ""}` };
     }
     console.error("Refund uncertain", e);
     return { error: "Razorpay didn't give a clear answer. Use Check with Razorpay on this refund before trying again, so nobody is refunded twice." };
@@ -350,6 +350,19 @@ export const setReview = async (_: FormState, f: FormData) =>
     if (what !== "delete") return db.from("reviews").update({ status: what }).eq("id", id);
     const { data } = await db.from("reviews").select("image_url").eq("id", id).maybeSingle(), path = bucketPath(data?.image_url, "review-images");
     const r = await db.from("reviews").delete().eq("id", id);
+    if (!r.error && path) await db.storage.from("review-images").remove([path]);
+    return r;
+  });
+
+/** Puts right a name or a slip in the words, or takes the photo off. Never the stars. */
+export const editReview = async (_: FormState, f: FormData) =>
+  run("Review saved", async (db) => {
+    const id = text(f, "id"), name = text(f, "display_name"), body = text(f, "body"), place = text(f, "location"), drop = on(f, "drop_photo");
+    if (name.length < 2 || name.length > 60) throw new Bad("The name should be 2 to 60 letters");
+    if (body.length < 10 || body.length > 1500) throw new Bad("The review should be 10 to 1,500 letters");
+    if (place.length === 1 || place.length > 60) throw new Bad("Check the city");
+    const { data } = drop ? await db.from("reviews").select("image_url").eq("id", id).maybeSingle() : { data: null }, path = bucketPath(data?.image_url, "review-images");
+    const r = await db.rpc("admin_edit_review", { p_id: id, p_name: name, p_location: place, p_body: body, p_drop_photo: drop });
     if (!r.error && path) await db.storage.from("review-images").remove([path]);
     return r;
   });

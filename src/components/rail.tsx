@@ -2,8 +2,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-/** A row that swipes on touch and has arrows for everyone else. */
-export function Rail({ children, label, head }: { children: ReactNode; label: string; head: ReactNode }) {
+/** A row that swipes on touch and has arrows for everyone else. `brick` lays it in two rows, the lower one half a card along. */
+export function Rail({ children, label, head, brick }: { children: ReactNode; label: string; head: ReactNode; brick?: boolean }) {
   const ref = useRef<HTMLUListElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
   useEffect(() => {
@@ -23,7 +23,7 @@ export function Rail({ children, label, head }: { children: ReactNode; label: st
         {head}
         {!(edge.start && edge.end) && <div className="hidden gap-2.5 sm:flex"><button className={btn} disabled={edge.start} onClick={() => move(-1)} aria-label={`Previous ${label}`}><ChevronLeft aria-hidden /></button><button className={btn} disabled={edge.end} onClick={() => move(1)} aria-label={`More ${label}`}><ChevronRight aria-hidden /></button></div>}
       </div>
-      <ul ref={ref} aria-label={label} tabIndex={0} className="rail">{children}</ul>
+      <ul ref={ref} aria-label={label} tabIndex={0} className={brick ? "rail brick" : "rail"}>{children}</ul>
     </>
   );
 }

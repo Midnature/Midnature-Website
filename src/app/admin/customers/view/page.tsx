@@ -11,7 +11,7 @@ export default async function Customer({ searchParams }: { searchParams: Promise
   const email = (await searchParams).email?.toLowerCase();
   if (!email) notFound();
   const { supabase: db } = await requireAdmin();
-  const [orders, { data: p }] = await Promise.all([db.from("orders").select("id, order_number, created_at, status, payment_status, total_paise, refunded_paise, phone, shipping_address").eq("email", email).order("created_at", { ascending: false }).then(must), db.from("profiles").select("id, full_name, phone, created_at").eq("email", email).maybeSingle()]);
+  const [orders, { data: p }] = await Promise.all([db.from("orders").select("id, order_number, created_at, status, payment_status, total_paise, refunded_paise, phone, shipping_address").eq("email", email).eq("is_test", false).order("created_at", { ascending: false }).then(must), db.from("profiles").select("id, full_name, phone, created_at").eq("email", email).maybeSingle()]);
   if (!orders.length && !p) notFound();
   const saved = p ? must(await db.from("addresses").select("*").eq("user_id", p.id)) : [];
   const real = orders.filter((o) => !["expired", "pending_payment", "cancelled"].includes(o.status));

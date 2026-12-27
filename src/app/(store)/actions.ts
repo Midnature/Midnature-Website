@@ -6,7 +6,7 @@ import { getUser } from "@/lib/auth";
 import { addressSchema, firstIssue } from "@/lib/checkout";
 import { confirmAlert, readStop } from "@/lib/notify";
 import { cleanJpeg, dropPhoto, savePhoto } from "@/lib/review-photo";
-import { billPass, rememberOrder, mayOpenBill } from "@/lib/order-access";
+import { canReview, billPass, rememberOrder, mayOpenBill } from "@/lib/order-access";
 import { dbMessage, withinLimit, type FormState } from "@/lib/server-utils";
 import { userClient } from "@/lib/supabase/server";
 import { serviceClient } from "@/lib/supabase/service";
@@ -98,7 +98,7 @@ export async function addressAction(_: FormState, f: FormData): Promise<FormStat
   return null;
 }
 
-/** For anyone who can show the order is theirs, guests included. The database checks that it was delivered, holds this
+/** For anyone who can show the order is theirs, guests included. The database checks that it is confirmed, holds this
     product and hasn't been reviewed. */
 export async function sendReview(_: FormState, f: FormData): Promise<FormState> {
   const t = (k: string) => String(f.get(k) ?? "").trim();
@@ -106,12 +106,12 @@ export async function sendReview(_: FormState, f: FormData): Promise<FormState> 
     .safeParse({ order: t("order_id"), product: t("product_id"), name: t("display_name"), location: t("location"), rating: t("rating"), body: t("body") });
   if (!d.success) return { error: firstIssue(d.error) };
   if (!(await withinLimit("review", 10, 3600))) return { error: "Too many tries. Try again in an hour." };
-  const db = serviceClient(), { data: o } = await db.from("orders").select("id, user_id, status").eq("id", d.data.order).maybeSingle();
+  const db = serviceClient(), { data: o } = await db.from("orders").select("id, user_id, status, kind, is_test").eq("id", d.data.order).maybeSingle();
   if (!o || !(await mayOpenBill(o, t("k")))) return { error: "Open the order from your account or with its phone number first." };
+  if (!canReview(o)) return { error: o.is_test ? "This was a test order, so it can't be reviewed" : "You can review a product once its order is confirmed" };
   const photo = f.get("photo");
   let saved: Awaited<ReturnType<typeof savePhoto>> = null;
   if (photo instanceof File && photo.size) {
-    if (o.status !== "delivered") return { error: "You can review a product once it has been delivered" };
     const clean = photo.size <= 800 * 1024 ? cleanJpeg(Buffer.from(await photo.arrayBuffer())) : null;
     if (!clean) return { error: "That picture couldn't be read. Try another one." };
     saved = await savePhoto(clean);

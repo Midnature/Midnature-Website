@@ -8,7 +8,7 @@ import { Page } from "@/components/page";
 import { PageHead, Panel } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { date, label, method } from "@/lib/format";
-import { serviceClient } from "@/lib/supabase/service";
+import { canReview, reviewedIn } from "@/lib/order-access";
 
 export const metadata: Metadata = { title: "Order", robots: { index: false } };
 export default async function AccountOrder({ params }: { params: Promise<{ id: string }> }) {
@@ -18,16 +18,15 @@ export default async function AccountOrder({ params }: { params: Promise<{ id: s
   const { data: o } = await db.from("orders").select("*, order_items(*), order_events(*), documents(id, kind, number, status)").eq("id", id).eq("user_id", user.id).maybeSingle();
   if (!o) notFound();
   const a = o.shipping_address;
-  const products = [...new Map(o.order_items.filter((i: { product_id: string }) => i.product_id).map((i: { product_id: string; product_name: string }) => [i.product_id, i.product_name])).entries()] as [string, string][];
-  const { data: said } = o.status === "delivered" ? await serviceClient().from("reviews").select("product_id").or(`order_id.eq.${o.id},user_id.eq.${user.id}`) : { data: [] };
-  const done = (said ?? []).map((r) => r.product_id as string);
+  const products = [...new Map(o.order_items.filter((i: { product_id: string; quantity: number; refunded_quantity: number }) => i.product_id && i.quantity > i.refunded_quantity).map((i: { product_id: string; product_name: string }) => [i.product_id, i.product_name])).entries()] as [string, string][];
+  const done = canReview(o) ? await reviewedIn(o.id) : null;
   return (
     <Page>
       <PageHead title={o.kind === "membership" && o.status === "delivered" ? "Harvest Club membership" : statusLabel(o.status)} back={{ href: "/account", label: "Your account" }} />
       <p className="mb-6 text-muted">Order {o.order_number}, {date(o.created_at)}, {method(o.payment_method)}</p>
       <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
         <div className="space-y-6"><Panel title="Items"><OrderSummary items={o.order_items} order={o} /></Panel>
-          {o.status === "delivered" && products.length > 0 && <Panel title="Write a review"><ReviewForms order={o.id} products={products} done={done} /></Panel>}
+          {done && products.length > 0 && <Panel title="Leave a review"><ReviewForms order={o.id} products={products} done={done} /></Panel>}
         </div>
         <div className="space-y-6">
           <Panel title="Progress"><div className="space-y-3"><Tracking order={o} /><Timeline events={o.order_events.sort((x: { id: number }, y: { id: number }) => x.id - y.id)} /></div></Panel>

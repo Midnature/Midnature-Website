@@ -17,7 +17,7 @@ export default async function Account() {
   const [profile, addresses, orders, admin, club] = await Promise.all([
     db.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle(),
     db.from("addresses").select("*").eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at"),
-    db.from("orders").select("id, order_number, created_at, status, total_paise").eq("user_id", user.id).neq("status", "expired").order("created_at", { ascending: false }).limit(100),
+    db.from("orders").select("id, order_number, created_at, status, total_paise").eq("user_id", user.id).neq("status", "expired").or("is_test.eq.false,status.neq.cancelled").order("created_at", { ascending: false }).limit(100),
     isAdmin(),
     myMembership(),
   ]);

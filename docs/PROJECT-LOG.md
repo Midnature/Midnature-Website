@@ -78,9 +78,18 @@ midnature.com is the shop's home; the other three lead to it, because carts and 
 
 Order emails now show products, prices, address, payment and tracking (`src/lib/email-design.ts`, `src/lib/order-email.ts`). `email_log` is the record that makes each go out once; before, that record cleared itself after a day. Migration `20261227000400_email_once.sql` only adds columns and three functions. To go back: commit `c602092`; the migration can stay.
 
+## Reviews on the order page, test orders set apart (28 December 2026)
+
+- A buyer can review from the order confirmation page as soon as the order is confirmed, one review for each product in each order. Only the database decides who may; nothing shows until an admin approves it. Admins can correct the name, city or words and take a photo off, never the stars. The original stays in the activity log.
+- "Loved by Our Customers" sits above the videos on the home page and is hidden while there are no approved reviews.
+- Orders paid with test keys are kept as a record under Orders > Test orders and left out of every figure and list.
+- A refused refund now shows Razorpay's own reason, and says when the balance may be the cause.
+
+Migration `20261228000100_reviews_and_tests.sql` goes in before the code. To go back: commit `f7ac8d9`.
+
 ## Tests
 
-Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 235 database rules, the backup and restore cycle, types and lint.
+Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 240 database rules, the backup and restore cycle, types and lint.
 
 After each publish, Actions > Live site asks the real site from outside: domains, pages, and that every forged webhook is refused.
 

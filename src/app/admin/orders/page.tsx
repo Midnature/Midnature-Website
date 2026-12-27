@@ -8,14 +8,14 @@ import { date, method, rupees } from "@/lib/format";
 import { must } from "@/lib/must";
 
 const STATUSES = [["", "All statuses"], ["confirmed", "Confirmed"], ["processing", "Processing"], ["packed", "Packed"], ["shipped", "Shipped"], ["out_for_delivery", "Out for delivery"], ["delivered", "Delivered"], ["returned", "Returned"], ["on_hold", "On hold"], ["cancelled", "Cancelled"], ["pending_payment", "Waiting for payment"], ["expired", "Payment not completed"]];
-const VIEWS: Record<string, string> = { to_ship: "Ready to pack", refund_due: "Cancelled and owed a refund", refund_pending: "Refunds still processing", cod_due: "Delivered, cash not recorded" };
+const VIEWS: Record<string, string> = { to_ship: "Ready to pack", refund_due: "Cancelled and owed a refund", refund_pending: "Refunds still processing", cod_due: "Delivered, cash not recorded", tests: "Test orders" };
 type Q = { q?: string; status?: string; payment?: string; from?: string; to?: string; page?: string; view?: string };
 
 export default async function Orders({ searchParams }: { searchParams: Promise<Q> }) {
   const s = await searchParams;
   const { supabase: db } = await requireAdmin();
   const page = Math.max(1, Number(s.page) || 1), size = 50;
-  let q = db.from("orders").select("id, order_number, created_at, status, payment_method, payment_status, is_test, kind, total_paise, refunded_paise, email, phone, shipping_address", { count: "exact" });
+  let q = db.from("orders").select("id, order_number, created_at, status, payment_method, payment_status, is_test, kind, total_paise, refunded_paise, email, phone, shipping_address", { count: "exact" }).eq("is_test", s.view === "tests");
   if (s.status) q = q.eq("status", s.status); else if (!s.view && !s.q) q = q.not("status", "in", "(expired,pending_payment)");
   if (s.payment) q = q.eq("payment_status", s.payment);
   if (s.from) q = q.gte("created_at", `${s.from}T00:00:00+05:30`);
@@ -33,7 +33,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<Q
   return (
     <>
       <PageHead title={s.view ? VIEWS[s.view] ?? "Orders" : "Orders"}>{(["xlsx", "csv", "pdf"] as const).map((x) => <FileLink key={x} className="btn-plain" href={`/admin/reports/download?report=orders&format=${x}${span}`}>{x.toUpperCase()}</FileLink>)}</PageHead>
-      {!s.view && <OrderTabs on="online" />}
+      {(!s.view || s.view === "tests") && <OrderTabs on={s.view ? "tests" : "online"} />}
+      {s.view === "tests" && <p className="mb-4 max-w-3xl text-sm text-muted">Paid with Razorpay&apos;s test keys, so no money moved. They are kept as a record and left out of sales, orders, customers, invoices and stock figures.</p>}
       <form className="panel mb-4 grid grid-cols-2 gap-2.5 p-3 sm:gap-3 sm:p-4 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
         <input className="field max-lg:col-span-2" name="q" defaultValue={s.q} placeholder="Order, name, email or phone" aria-label="Search orders" />
         <select className="field" name="status" defaultValue={s.status} aria-label="Status">{STATUSES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>

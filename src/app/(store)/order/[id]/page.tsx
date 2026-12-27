@@ -13,7 +13,7 @@ import { ReviewForms } from "@/components/review-form";
 import { BillButtons } from "@/components/track-form";
 import { SUPPORT_EMAIL, mailto } from "@/lib/contact";
 import { date, method } from "@/lib/format";
-import { mayOpenBill, passOpens } from "@/lib/order-access";
+import { canReview, mayOpenBill, passOpens, reviewedIn } from "@/lib/order-access";
 import { serviceClient } from "@/lib/supabase/service";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" };
@@ -26,12 +26,13 @@ export default async function OrderPlaced({ params, searchParams }: { params: Pr
   if (!z.uuid().safeParse(id).success) notFound();
   const db = serviceClient();
   await db.rpc("expire_unpaid_orders");
-  const { data: o } = await db.from("orders").select("*, order_items(*), documents(kind, number, status), reviews(product_id)").eq("id", id).maybeSingle();
+  const { data: o } = await db.from("orders").select("*, order_items(*), documents(kind, number, status)").eq("id", id).maybeSingle();
   if (!o) notFound();
   const club = o.kind === "membership";
   const waiting = o.status === "pending_payment", placed = !waiting && o.status !== "expired";
   const invoice = o.documents.find((d: { kind: string }) => d.kind === "invoice");
   const mine = placed && (await mayOpenBill(o, k));
+  const reviewed = canReview(o) && mine ? await reviewedIn(o.id) : [];
   const products = [...new Map(o.order_items.filter((i: { product_id: string | null; quantity: number; refunded_quantity: number }) => i.product_id && i.quantity > i.refunded_quantity).map((i: { product_id: string; product_name: string }) => [i.product_id, i.product_name])).entries()] as [string, string][];
   return (
     <AuthCard title={club && o.status === "delivered" ? "Your membership has started" : statusLabel(o.status)} wide>
@@ -58,9 +59,9 @@ export default async function OrderPlaced({ params, searchParams }: { params: Pr
           )}
         </section>
       )}
-      {o.status === "delivered" && products.length > 0 && (
-        <section className="mt-6 border-t border-line pt-6"><h2 className="display mb-3 text-lg">How was it?</h2>
-          {mine ? <ReviewForms order={o.id} products={products} done={o.reviews.map((r: { product_id: string }) => r.product_id)} pass={passOpens(o.id, k) ? k : null} /> : <p className="text-sm text-muted">Confirm your phone number above to write a review.</p>}
+      {canReview(o) && reviewed && products.length > 0 && (
+        <section id="review" className="mt-6 scroll-mt-32 border-t border-line pt-6"><h2 className="display text-lg">Leave a review</h2><p className="mt-1 mb-4 text-sm text-muted">Only if you&apos;d like to, now or later from this page.</p>
+          {mine ? <ReviewForms order={o.id} products={products} done={reviewed} pass={passOpens(o.id, k) ? k : null} /> : <p className="text-sm text-muted">Confirm your phone number above first.</p>}
         </section>
       )}
     </AuthCard>

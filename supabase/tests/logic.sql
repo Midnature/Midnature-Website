@@ -437,10 +437,12 @@ select pg_temp.fails($q$select public.emails_owed(5)$q$, 'a customer reads owed 
 -- ---- reviews
 select pg_temp.server();
 create temp table rv as select o.id, i.product_id from public.orders o join public.order_items i on i.order_id = o.id where i.quantity > i.refunded_quantity and i.product_id is not null and o.razorpay_order_id = 'order_T1' limit 1;
-update public.orders set status = 'shipped' where id = (select id from rv);
+update public.orders set status = 'cancelled' where id = (select id from rv);
 grant all on rv to authenticated;
-select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'a review before delivery', 'once it has been delivered');
-update public.orders set status = 'delivered' where id = (select id from rv);
+select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'a review of a cancelled order', 'once its order is confirmed');
+update public.orders set status = 'confirmed', is_test = true where id = (select id from rv);
+select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'a review of a test order', 'test order');
+update public.orders set is_test = false where id = (select id from rv);
 select pg_temp.fails($q$select public.submit_review((select id from rv), '20000000-0000-0000-0000-000000000003', 'Ravi', '', 5, 'Lovely lovely honey', '')$q$, 'a review of something not bought', 'part of this order');
 select pg_temp.fails($q$select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', '', 6, 'Lovely lovely honey', '')$q$, 'six stars', 'check constraint');
 select public.submit_review((select id from rv), (select product_id from rv), 'Ravi', 'Pune', 5, 'Lovely lovely honey', '');
@@ -452,8 +454,13 @@ select pg_temp.fails($q$select public.submit_review(null, null, '', '', 1, '', '
 
 select pg_temp.act('00000000-0000-0000-0000-00000000000b');
 select pg_temp.fails('select public.admin_reviews()', 'a customer opens the review desk', 'admin access');
+select pg_temp.fails($q$select public.admin_edit_review((select id from public.reviews limit 1), 'X Y', '', 'Changed by a stranger', false)$q$, 'a customer edits a review', 'admin access');
+with u as (update public.reviews set status = 'approved' returning 1) select pg_temp.ok((select count(*) = 0 from u), 'a customer approves nothing');
+select pg_temp.fails($q$update public.reviews set rating = 5$q$, 'a customer changes the stars', 'denied');
 select pg_temp.act('00000000-0000-0000-0000-00000000000a');
 select pg_temp.ok((select count(*) >= 1 from jsonb_array_elements(public.admin_reviews()) r where r ->> 'display_name' = 'Ravi' and r #>> '{order,order_number}' is not null), 'the admin sees which order a review came from');
+select public.admin_edit_review((select (r ->> 'id')::uuid from jsonb_array_elements(public.admin_reviews()) r where r ->> 'display_name' = 'Ravi'), 'Ravi', 'Pune', 'Lovely honey, slip put right', false);
+select pg_temp.fails($q$update public.reviews set rating = 1$q$, 'even an admin changes the stars', 'denied');
 update public.reviews set status = 'spam' where display_name = 'Ravi';
 select pg_temp.act(null);
 select pg_temp.ok((select count(*) = 0 from public.reviews where display_name = 'Ravi'), 'spam stays hidden');

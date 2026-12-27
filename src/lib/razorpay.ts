@@ -9,7 +9,7 @@ export const razorpayMode = () => (!razorpayReady() ? null : process.env.RAZORPA
 
 export class RazorpayError extends Error {
   /** true when Razorpay clearly said no; false when we can't tell what happened (timeout, 5xx) */
-  constructor(message: string, readonly definite: boolean) {
+  constructor(message: string, readonly definite: boolean, /** "400 BAD_REQUEST_ERROR", to look up later */ readonly code = "") {
     super(message);
   }
 }
@@ -29,7 +29,11 @@ async function call<T>(path: string, body?: object): Promise<T> {
     throw new RazorpayError("Razorpay didn't respond", false);
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new RazorpayError(json?.error?.description ?? `Razorpay error ${res.status}`, res.status >= 400 && res.status < 500);
+  if (!res.ok) {
+    const e = json?.error, code = [res.status, e?.code, e?.reason !== "NA" && e?.reason, e?.field && `field ${e.field}`].filter(Boolean).join(" ");
+    console.error("Razorpay refused", path.split("/")[1], code, e?.description);
+    throw new RazorpayError(e?.description ?? `Razorpay error ${res.status}`, res.status >= 400 && res.status < 500, code);
+  }
   return json as T;
 }
 
