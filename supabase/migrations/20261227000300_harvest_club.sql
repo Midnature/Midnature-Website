@@ -287,8 +287,7 @@ begin
   execute replace(d, a, 'if o.status = ''pending_payment'' or (o.kind = ''membership'' and o.status = ''expired'') then');
   -- payments made with test keys are not income
   d := pg_get_functiondef('private.summary(date,date)'::regprocedure);
-  a := 'from public.payments
-    where private.ist_date(received_at) between p_from and p_to';
+  a := 'where private.ist_date(received_at) between p_from and p_to';
   if (length(d) - length(replace(d, a, ''))) <> length(a) then raise exception 'summary is not as expected (1)'; end if;
   d := replace(d, a, a || ' and not exists (select 1 from public.orders t where t.id = order_id and t.is_test)');
   a := 'where status = ''completed'' and private.ist_date(completed_at) between p_from and p_to';
