@@ -1,4 +1,5 @@
 import { Briefcase, Camera, Mail, Phone } from "lucide-react";
+import { Logo } from "@/components/brand";
 import Link from "@/components/link";
 import { Comb, Mandala } from "./decor";
 import { Newsletter } from "./small-forms";
@@ -15,8 +16,8 @@ export function StoreFooter({ email, phone, instagram }: { email: string | null;
       <Comb id="comb-footer" /><Mandala className="-bottom-40 -left-40 size-96 text-gold opacity-15" />
       <div className="wrap relative grid grid-cols-2 gap-x-5 gap-y-9 py-11 sm:gap-12 sm:py-16 lg:grid-cols-[1.4fr_0.8fr_0.9fr_1.5fr]">
         <div className="max-sm:col-span-2">
-          <p className="font-serif text-3xl font-bold tracking-[0.04em]">MID<span className="text-gold">NATURE</span></p>
-          <p className="mt-3 max-w-sm leading-relaxed text-white/80">Raw honeys and traditional pantry staples, brought from untouched places to your dining table.</p>
+          <Logo gold className="size-32 sm:size-36" />
+          <p className="mt-4 max-w-sm leading-relaxed text-white/80">Raw honeys and traditional pantry staples, brought from untouched places to your dining table.</p>
           <div className="mt-5 flex gap-3">
             {instagram && <a href={instagram} className={icon} aria-label="MIDNATURE on Instagram"><Camera aria-hidden size={19} /></a>}
             {phone && <a href={`tel:${phone.replace(/[^+\d]/g, "")}`} className={icon} aria-label={`Call ${phone}`}><Phone aria-hidden size={18} /></a>}

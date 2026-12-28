@@ -19,7 +19,7 @@ export async function pay(o: Options): Promise<boolean> {
   return new Promise((resolve) => {
     const Razorpay = (window as unknown as { Razorpay: new (o: object) => { open(): void } }).Razorpay;
     new Razorpay({
-      key: o.key, order_id: o.order_id, amount: o.amount, currency: "INR", name: "MIDNATURE",
+      key: o.key, order_id: o.order_id, amount: o.amount, currency: "INR", name: "MIDNATURE", image: `${location.origin}/logo.png`,
       prefill: { name: o.name, email: o.email, contact: "+91" + o.phone },
       theme: { color: "#24382B" },
       handler: async (r: Success) => {

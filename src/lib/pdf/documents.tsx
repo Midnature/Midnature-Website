@@ -163,11 +163,11 @@ function Thermal({ doc }: { doc: Doc }) {
   const lines = d.lines ?? [];
   // react-pdf needs a height up front, so allow for each line and any wrapping.
   const wraps = lines.reduce((n, l) => n + 2 + Math.ceil((l.name.length + (l.label?.length ?? 0)) / 34), 0);
-  const height = 350 + wraps * 12 + (d.gst ? 40 + taxRows(doc).length * 24 : 0) + ((d.footer?.length ?? 0) / 40) * 12 + (doc.status === "cancelled" ? 24 : 0);
+  const height = 392 + wraps * 12 + (d.gst ? 40 + taxRows(doc).length * 24 : 0) + ((d.footer?.length ?? 0) / 40) * 12 + (doc.status === "cancelled" ? 24 : 0);
   return (
     <Page size={[ROLL, height]} style={{ fontFamily: ["Noto", "Deva"], fontSize: 8, color: "#000", padding: mm(4), lineHeight: 1.4 }}>
       <View style={{ alignItems: "center", textAlign: "center" }}>
-        <Text style={[s.brand, { fontSize: 13, lineHeight: 1.35 }]}>MIDNATURE</Text>
+        <Brand size={56} plain />
         {d.seller.name !== "MIDNATURE" && <Text>{d.seller.name}</Text>}
         {party(d.seller).map((t) => <Text key={t}>{t}</Text>)}
         {d.seller.phone && <Text>{d.seller.phone}</Text>}

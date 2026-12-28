@@ -58,7 +58,7 @@ export default async function Home() {
   const best = (id: string) => Math.max(0, ...products.filter((p) => p.category.id === id || p.category.parent_id === id).flatMap((p) => p.variants.map((v) => Math.floor(((v.mrp_paise - v.price_paise) * 100) / v.mrp_paise))));
   const soon = (id: string) => { const l = products.filter((p) => p.category.id === id); return l.length > 0 && l.every((p) => p.status === "coming_soon"); };
   const report = reports[0];
-  const org = { "@context": "https://schema.org", "@type": "Organization", name: "MIDNATURE", url: siteUrl(), ...(settings.instagram_url && { sameAs: [settings.instagram_url] }) };
+  const org = { "@context": "https://schema.org", "@type": "Organization", name: "MIDNATURE", url: siteUrl(), logo: `${siteUrl()}/logo.png`, ...(settings.instagram_url && { sameAs: [settings.instagram_url] }) };
   const trust = [
     { icon: Wallet, t: "Safe checkout", d: settings.cod_enabled ? "UPI and cards, and cash on delivery for members" : "UPI, cards and net banking" },
     { icon: PackageSearch, t: "Follow every order", d: "From packing to your door" },

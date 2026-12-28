@@ -31,7 +31,7 @@ export function labelsPdf(orders: PackOrder[], sender: Sender) {
         return (
           <Page key={o.id} size={[mm(100), mm(150)]} style={{ fontFamily: ["Noto", "Deva"], color: "#000", padding: mm(5), fontSize: 9, lineHeight: 1.35 }}>
             <View style={[s.between, { paddingBottom: 6, borderBottomWidth: 1.5 }]}>
-              <Text style={[s.brand, { fontSize: 12, lineHeight: 1.35 }]}>MIDNATURE</Text>
+              <Brand size={44} plain />
               <Text style={[s.bold, { fontSize: 12, lineHeight: 1.35 }]}>{cod ? "COD" : "PREPAID"}</Text>
             </View>
             <Text style={{ marginTop: 8 }}>Deliver to</Text>

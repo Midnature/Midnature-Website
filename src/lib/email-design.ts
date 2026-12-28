@@ -1,8 +1,9 @@
+import { siteUrl } from "@/lib/env";
 import { SUPPORT_EMAIL } from "@/lib/contact";
 import { date, rupees } from "@/lib/format";
 
-/* How every email looks. Email apps ignore most modern CSS, so this is tables and inline styles. The logo is text: it
-   shows even where pictures are blocked. Everything that came from a person goes through esc(). */
+/* How every email looks. Email apps ignore most modern CSS, so this is tables and inline styles. The logo is a PNG, since
+   mail apps skip SVG; where pictures are blocked, the name shows in its place. Everything that came from a person goes through esc(). */
 const GREEN = "#10342a", GOLD = "#c49a45", INK = "#8a6418", LINE = "#e2ddd0", SAND = "#f9f7f3", MUTED = "#5b6b62";
 const SERIF = "Georgia,'Times New Roman',serif", SANS = "Arial,Helvetica,sans-serif";
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -19,7 +20,7 @@ export const facts = (rows: [string, string][]) => table(rows.map(([k, v]) => `<
 /** The frame around every email. `preview` is the grey line inboxes show after the subject. */
 export function shell({ title, preview = "", body }: { title?: string; preview?: string; body: string }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(title ?? "MIDNATURE")}</title><style>@media (max-width:480px){.pad{padding-left:20px!important;padding-right:20px!important}.pic{display:none!important}}</style></head><body style="margin:0;padding:0;background:${SAND};color:${GREEN};font-family:${SANS};-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preview)}</div>${table(`<tr><td align="center" style="padding:24px 12px">${table(
-    `<tr><td class="pad" style="background:${GREEN};padding:22px 32px;border-bottom:4px solid ${GOLD};font-family:${SERIF};font-size:24px;font-weight:bold;letter-spacing:1px;color:#ffffff">MID<span style="color:${GOLD}">NATURE</span></td></tr>`
+    `<tr><td class="pad" style="background:${GREEN};padding:22px 32px;border-bottom:4px solid ${GOLD};"><img src="${siteUrl()}/logo-gold-email.png" width="96" height="96" alt="MIDNATURE" style="display:block;border:0;width:96px;height:96px;font-family:${SERIF};font-size:13px;line-height:20px;font-weight:bold;color:${GOLD}"></td></tr>`
     + `<tr><td class="pad" style="padding:30px 32px 14px;background:#ffffff">${title ? `<h1 style="margin:0 0 16px;font-family:${SERIF};font-size:26px;line-height:1.25;color:${GREEN}">${esc(title)}</h1>` : ""}${body}</td></tr>`
     + `<tr><td class="pad" style="padding:20px 32px 24px;background:#ffffff;border-top:1px solid ${LINE};font-size:13px;line-height:1.6;color:${MUTED}">Questions? Reply to this email or write to ${link(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL)}.<br>MIDNATURE</td></tr>`,
     `max-width:600px;border:1px solid ${LINE}`)}</td></tr>`, `background:${SAND}`)}</body></html>`;

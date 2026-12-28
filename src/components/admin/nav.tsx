@@ -1,5 +1,6 @@
 "use client";
 import { BarChart3, BellRing, Boxes, Clapperboard, ChefHat, DatabaseBackup, ClipboardList, FileText, FlaskConical, FolderTree, Headset, LayoutDashboard, LogOut, Mail, Megaphone, Menu, Package, Printer, Receipt, ReceiptText, Repeat, ScrollText, Settings, Star, Store, TicketPercent, Users, X } from "lucide-react";
+import { Logo } from "@/components/brand";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -19,7 +20,7 @@ export function AdminNav({ email, badges }: { email: string; badges: Record<stri
   const open = openAt === path;
   return (
     <div className="forest z-30 text-white max-lg:sticky max-lg:top-0 lg:min-h-screen lg:border-r-4 lg:border-gold">
-      <div className="flex h-16 items-center justify-between px-5 lg:h-20"><Link href="/admin" className="font-serif text-xl font-bold tracking-wide">MID<span className="text-gold">NATURE</span></Link>
+      <div className="flex h-18 items-center justify-between px-5 lg:h-28"><Link href="/admin"><Logo gold className="size-15 lg:size-22" /><span className="sr-only"> admin</span></Link>
         <button className="p-2 lg:hidden" aria-expanded={open} onClick={() => setOpenAt(open ? null : path)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">Menu</span></button></div>
       <nav aria-label="Admin" className={`${open ? "block" : "hidden"} max-h-[calc(100vh-4rem)] overflow-y-auto px-3 pb-6 [scrollbar-color:var(--color-moss)_transparent] [scrollbar-width:thin] lg:sticky lg:top-0 lg:block lg:max-h-screen`}>
         {GROUPS.map((g) => (

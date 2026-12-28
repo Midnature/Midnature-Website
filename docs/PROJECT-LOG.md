@@ -87,6 +87,10 @@ Order emails now show products, prices, address, payment and tracking (`src/lib/
 
 Migration `20261228000100_reviews_and_tests.sql` goes in before the code. To go back: commit `f7ac8d9`.
 
+## Official logo (28 December 2026)
+
+Taken from the approved PDF's own outlines. Green with the gold sun on light backgrounds (`public/logo-color.svg`), all gold on dark ones (`logo-gold.svg`), all green on till receipts and shipping labels. PDFs draw it from `src/lib/logo-paths.ts`; emails load `logo-gold-email.png`. Tab icons are `favicon.*` and `apple-touch-icon.png`; `logo.png` is the one named to search engines. The jar pictures still show the earlier label. To go back: commit `d764bf0`.
+
 ## Tests
 
 Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 240 database rules, the backup and restore cycle, types and lint.
