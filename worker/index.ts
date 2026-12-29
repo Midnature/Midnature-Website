@@ -12,6 +12,7 @@ import { default as next } from "../.open-next/worker.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- made by the build: the public addresses and keys from the .env files
 import { production as built } from "../.open-next/cloudflare/next-env.mjs";
+import { computeCacheBustingSearchParam } from "next/dist/shared/lib/router/utils/cache-busting-search-param";
 import { projectUrl } from "../src/lib/project-url";
 
 type Shop = { fetch(r: Request, o?: { cache: "no-store" }): Promise<Response>; clear(): Promise<unknown> };
@@ -35,16 +36,36 @@ const TICK = 10; // minutes between the checks in changedSince, as in wrangler.j
 
 const hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+/** A click tells Next.js which page it was made on, so that it can leave out what the two pages share. Between two different
+    parts of the shop that is always the same: the frame around the page. So all of them ask as if they came from /login, and
+    one kept answer serves everybody. Anything else (two products, a refresh, the admin) is null and asks for itself. */
+async function fromAnywhere(url: URL, sent: Headers): Promise<{ headers: Headers; rsc: string } | null> {
+  const given = sent.get("next-router-state-tree");
+  if (sent.get("rsc") !== "1" || !given || sent.has("next-router-prefetch") || sent.has("next-router-segment-prefetch")) return null;
+  try {
+    const tree = JSON.parse(decodeURIComponent(given)), frame = tree[1]?.children, on = frame?.[1]?.children;
+    const plain = (n: unknown[]): boolean => n[2] == null && n[3] == null && Object.entries(n[1] as object).every(([k, v]) => k === "children" && plain(v));
+    if (tree[0] !== "" || frame?.[0] !== "(store)" || !Array.isArray(on) || !plain(tree) || on[0] === (url.pathname.split("/")[1] || "__PAGE__")) return null;
+    frame[1].children = ["login", { children: ["__PAGE__", {}, null, null, 0] }, null, null, 0];
+    const headers = new Headers(sent), as = encodeURIComponent(JSON.stringify(tree));
+    headers.set("next-router-state-tree", as); headers.set("next-url", "/login");
+    return { headers, rsc: await computeCacheBustingSearchParam(undefined, undefined, as, "/login") };
+  } catch { return null; }
+}
+
 /** The same page asked for in the same way always gets the same address, whoever is asking. */
-async function publicRequest(request: Request, url: URL): Promise<Request | null> {
+async function publicRequest(request: Request, url: URL, share = true): Promise<Request | null> {
   if (request.method !== "GET" || !PUBLIC.test(url.pathname) || request.headers.has("authorization") || url.searchParams.has(KEY)) return null;
   const extra = [...url.searchParams.keys()].filter((k) => k !== "_rsc" && !/^(utm_|fbclid|gclid)/.test(k));
   if (extra.length) return null;
-  const to = new URL(url.pathname, url.origin), rsc = url.searchParams.get("_rsc"), headers = new Headers();
-  if (rsc !== null) to.searchParams.set("_rsc", rsc);
+  const to = new URL(url.pathname, url.origin);
+  let rsc = url.searchParams.get("_rsc"), headers = new Headers();
   // Only these headers go along: nothing about the visitor can reach a page that is kept for all.
   for (const h of ["accept", ...SHAPE]) { const v = request.headers.get(h); if (v !== null) headers.set(h, v); }
-  to.searchParams.set(KEY, (await hex([url.host, ...SHAPE.map((h) => request.headers.get(h) ?? "")].join("\n"))).slice(0, 24));
+  const shared = share && rsc !== null ? await fromAnywhere(url, headers) : null;
+  if (shared) ({ headers, rsc } = shared);
+  if (rsc !== null) to.searchParams.set("_rsc", rsc);
+  to.searchParams.set(KEY, (await hex([url.host, ...SHAPE.map((h) => headers.get(h) ?? "")].join("\n"))).slice(0, 24));
   return new Request(to, { headers });
 }
 
@@ -170,7 +191,10 @@ const worker = {
     if (page) {
       // Someone who has just changed something in the admin sees it at once.
       const editing = /(^|; )mn_fresh=1/.test(request.headers.get("cookie") ?? "");
-      out = await (editing ? ctx.exports.ShopPages.fetch(page, { cache: "no-store" }) : ctx.exports.ShopPages.fetch(page));
+      const ask = (r: Request) => (editing ? ctx.exports.ShopPages.fetch(r, { cache: "no-store" }) : ctx.exports.ShopPages.fetch(r));
+      out = await ask(page);
+      // If the shared way of asking ever stops working after a Next.js update, ask the visitor's own way.
+      if (out.status >= 300 && out.status < 400 && request.headers.has("rsc")) out = await ask((await publicRequest(request, url, false)) ?? page);
       out = new Response(out.body, out);
       out.headers.set("x-midnature-cache", (out.headers.get("cf-cache-status") ?? "none").toLowerCase());
       out.headers.set("vary", [...SHAPE, "accept-encoding"].join(", "));

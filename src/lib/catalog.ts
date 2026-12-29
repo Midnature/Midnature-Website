@@ -44,12 +44,25 @@ export const getProducts = async () => (await shelf()).filter((p) => !forMembers
 export async function getClubProducts() {
   return (check(await publicClient().from("products").select(SELECT).or(`club_only.eq.true,members_until.gt.${new Date().toISOString()}`).neq("status", "coming_soon").order("sort_order").order("name")) as unknown as Product[]).map(tidy).filter(sellable);
 }
-export const getProduct = cache(async (slug: string) => {
-  const known = (await shelf()).find((p) => p.slug === slug); // packs for members are not on the shelf
-  if (known) return known;
-  const p = check(await publicClient().from("products").select(SELECT).eq("slug", slug).maybeSingle()) as unknown as Product | null;
-  return p && sellable(tidy(p)) ? p : null;
+type OneReview = { id: string; display_name: string; location: string | null; image_url: string | null; rating: number; body: string; created_at: string };
+const REVIEW = "id, display_name, location, image_url, rating, body, created_at";
+/** All a product page needs from the products: the one asked for, its reviews and the rest of the shelf, in one trip.
+    Cloudflare sends six questions at a time; a seventh would wait for the first to come back. */
+export const getProductPage = cache(async (slug: string): Promise<{ product: Product | null; reviews: OneReview[]; products: Product[] }> => {
+  const rows = check(await publicClient().from("products").select(`${SELECT}, reviews(${REVIEW}, of:products!inner(slug))`).eq("club_only", false).eq("reviews.of.slug", slug)
+    .order("sort_order").order("name").order("created_at", { referencedTable: "reviews", ascending: false }).limit(50, { referencedTable: "reviews" })) as unknown as (Product & { reviews?: OneReview[] })[];
+  let reviews: OneReview[] = [];
+  const all = rows.map(({ reviews: r, ...p }) => { if (p.slug === slug) reviews = r ?? []; return tidy(p as Product); }).filter(sellable);
+  const products = all.filter((p) => !forMembers(p)), here = all.find((p) => p.slug === slug);
+  if (here) return { product: here, reviews, products };
+  // packs for members are not on the shelf
+  const [p, theirs] = await Promise.all([
+    publicClient().from("products").select(SELECT).eq("slug", slug).maybeSingle().then(check) as unknown as Promise<Product | null>,
+    publicClient().from("reviews").select(`${REVIEW}, of:products!inner(slug)`).eq("of.slug", slug).order("created_at", { ascending: false }).limit(50).then(check) as unknown as Promise<OneReview[]>,
+  ]);
+  return { product: p && sellable(tidy(p)) ? p : null, reviews: theirs ?? [], products };
 });
+export const getProduct = async (slug: string) => (await getProductPage(slug)).product;
 export const getCategories = cache(async () =>
   check(await publicClient().from("categories").select("id, parent_id, slug, name, description, image_url").order("sort_order").order("name")) as Category[]);
 
@@ -61,12 +74,6 @@ export const getStore = cache(async () => {
   ]);
   return { settings: check(settings), announcements: check(bar) ?? [] };
 });
-/** By the product's address, so it can be asked for together with the product. */
-export async function getReviews(slug: string) {
-  const rows = check(await publicClient().from("reviews").select("id, display_name, location, image_url, rating, body, created_at, product:products!inner(slug)").eq("product.slug", slug).order("created_at", { ascending: false }).limit(50)) ?? [];
-  return rows.map(({ id, display_name, location, image_url, rating, body, created_at }) => ({ id, display_name, location, image_url, rating, body, created_at }));
-}
-
 export type Recipe = { id: string; slug: string; title: string; minutes: number; kind: string; summary: string; image_url: string | null; ingredients: string[]; steps: string[] };
 export const getRecipes = cache(async () => (check(await publicClient().from("recipes").select("id, slug, title, minutes, kind, summary, image_url, ingredients, steps").order("sort_order")) ?? []) as Recipe[]);
 

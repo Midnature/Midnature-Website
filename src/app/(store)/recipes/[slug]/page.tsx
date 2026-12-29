@@ -16,9 +16,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function RecipePage({ params }: Props) {
-  const r = await find(params);
+  const jar = RECIPE_HONEY[(await params).slug];
+  const [r, honey] = await Promise.all([find(params), jar ? getProduct(jar) : null]);
   if (!r) notFound();
-  const honey = RECIPE_HONEY[r.slug] ? await getProduct(RECIPE_HONEY[r.slug]) : null;
   // Search engines only accept a recipe with a photo of the dish.
   const ld = r.image_url && { "@type": "Recipe", name: r.title, description: r.summary, totalTime: `PT${r.minutes}M`, recipeCategory: r.kind, recipeIngredient: r.ingredients, recipeInstructions: r.steps.map((text) => ({ "@type": "HowToStep", text })), author: { "@type": "Organization", name: "MIDNATURE" }, image: [absolute(r.image_url)] };
   return (

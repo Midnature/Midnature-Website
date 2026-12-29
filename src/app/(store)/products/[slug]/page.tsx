@@ -10,7 +10,7 @@ import { ProductCard, Stars } from "@/components/product-card";
 import { ProductBuy, ProductGallery } from "@/components/product-detail";
 import { ReviewCard } from "@/components/review-card";
 import { Answers } from "@/components/answers";
-import { forMembers, getProduct, getProducts, getRecipes, getReviews, getStore } from "@/lib/catalog";
+import { forMembers, getProduct, getProductPage, getRecipes, getStore } from "@/lib/catalog";
 import { getClub } from "@/lib/club";
 import { Crumbs, Ld, absolute, orgId, pageMeta } from "@/lib/seo";
 import { ASKED, PHOTO_ALT, RECIPE_HONEY } from "@/lib/shop-words";
@@ -31,8 +31,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params, tried = Object.values(RECIPE_HONEY).includes(slug);
   // Everything at once: each question to the database is a trip to Mumbai, however far away the page is drawn.
-  const [p, products, reviews, club, { settings: s }, allRecipes] = await Promise.all([getProduct(slug), getProducts(), getReviews(slug), getClub(), getStore(), tried ? getRecipes() : []]);
+  const [{ product: p, products, reviews: found }, club, { settings: s }, allRecipes] = await Promise.all([getProductPage(slug), getClub(), getStore(), tried ? getRecipes() : []]);
   if (!p) notFound();
+  const reviews = found.map(({ id, display_name, location, image_url, rating, body, created_at }) => ({ id, display_name, location, image_url, rating, body, created_at }));
   const own = forMembers(p), { story, note } = splitNote(p.description), asked = ASKED[p.slug];
   const recipes = allRecipes.filter((r) => RECIPE_HONEY[r.slug] === p.slug);
   const rating = reviews.length ? { count: reviews.length, average: reviews.reduce((n, r) => n + r.rating, 0) / reviews.length } : null;
