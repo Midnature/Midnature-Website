@@ -12,7 +12,6 @@ import { default as next } from "../.open-next/worker.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- made by the build: the public addresses and keys from the .env files
 import { production as built } from "../.open-next/cloudflare/next-env.mjs";
-import { computeCacheBustingSearchParam } from "next/dist/shared/lib/router/utils/cache-busting-search-param";
 import { projectUrl } from "../src/lib/project-url";
 
 type Shop = { fetch(r: Request, o?: { cache: "no-store" }): Promise<Response>; clear(): Promise<unknown> };
@@ -36,6 +35,9 @@ const TICK = 10; // minutes between the checks in changedSince, as in wrangler.j
 
 const hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+/** Next.js only answers a click whose _rsc is this sum of its headers (cache-busting-search-param.js in Next.js 16.5). */
+const rscFor = async (tree: string, from: string) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`0,0,${tree},${from}`))).subarray(0, 12))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
 /** A click tells Next.js which page it was made on, so that it can leave out what the two pages share. Between two different
     parts of the shop that is always the same: the frame around the page. So all of them ask as if they came from /login, and
     one kept answer serves everybody. Anything else (two products, a refresh, the admin) is null and asks for itself. */
@@ -49,7 +51,7 @@ async function fromAnywhere(url: URL, sent: Headers): Promise<{ headers: Headers
     frame[1].children = ["login", { children: ["__PAGE__", {}, null, null, 0] }, null, null, 0];
     const headers = new Headers(sent), as = encodeURIComponent(JSON.stringify(tree));
     headers.set("next-router-state-tree", as); headers.set("next-url", "/login");
-    return { headers, rsc: await computeCacheBustingSearchParam(undefined, undefined, as, "/login") };
+    return { headers, rsc: await rscFor(as, "/login") };
   } catch { return null; }
 }
 
