@@ -66,11 +66,11 @@ export class ShopPages extends WorkerEntrypoint<Env> {
 }
 
 /** The shop has one home, SITE_URL. Carts and sign-ins belong to one address, and emailed links go there, so visitors who
-    come by www or .in are sent to the same page at home. Calls from Razorpay and Shiprocket (/api) work at any address. */
+    come by www, .in or plain http are sent to the same page at home. Calls from Razorpay and Shiprocket (/api) work at any address. */
 function homeFor(request: Request, url: URL, env: Env): string | null {
   if (!env.SITE_URL || !["GET", "HEAD"].includes(request.method) || url.pathname.startsWith("/api/") || !/(^|\.)midnature\.(com|in)$/.test(url.hostname)) return null;
   const home = new URL(env.SITE_URL);
-  return url.hostname === home.hostname ? null : home.origin + url.pathname + url.search;
+  return url.hostname === home.hostname && url.protocol === home.protocol ? null : home.origin + url.pathname + url.search;
 }
 
 const clearShop = (ctx: ExecutionContext) => ctx.exports.ShopPages.clear().then(() => console.log("Kept shop pages cleared"), (e) => console.error("Kept pages not cleared", e));
