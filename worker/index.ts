@@ -222,11 +222,13 @@ const worker = {
   },
 
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext) {
-    if (event.cron.startsWith("*/")) { // the short check; everything below is the nightly job
+    if (event.cron === "*/10 * * * *") { // the short check
       // Looks back over two checks, so one that failed or never ran is made up for.
       if (await changedSince(new Date(event.scheduledTime - (2 * TICK + 1) * 60e3), new Date(event.scheduledTime), env)) await clearShop(ctx);
       return;
     }
+    // Clocks stay as they are when Cloudflare goes back to an earlier version. A later version's clock must not start this.
+    if (event.cron !== "30 19 * * *") return;
     const r: Response = await next.fetch(new Request("https://midnature.internal/api/cron/nightly", { headers: { authorization: `Bearer ${env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY}` } }), env, ctx);
     const said = await r.text();
     if (!r.ok) throw new Error(`Nightly job failed: ${r.status} ${said.slice(0, 300)}`);
