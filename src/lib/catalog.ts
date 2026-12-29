@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Review } from "@/components/review-card";
 import type { UgcVideo } from "@/components/ugc-videos";
 import type { Offer } from "@/components/welcome-offer";
@@ -37,36 +38,37 @@ function check<T>({ data, error }: { data: T; error: { message: string } | null 
   return data;
 }
 
-export async function getProducts(opts: { categoryIds?: string[]; featured?: boolean } = {}) {
-  let q = publicClient().from("products").select(SELECT).eq("club_only", false).order("sort_order").order("name");
-  if (opts.categoryIds) q = q.in("category_id", opts.categoryIds);
-  if (opts.featured) q = q.eq("is_featured", true);
-  return (check(await q) as unknown as Product[]).map(tidy).filter((p) => sellable(p) && !forMembers(p));
-}
+/* cache(): within one page, everyone who asks gets the answer to the first question. Nothing is shared between visits. */
+const shelf = cache(async () => (check(await publicClient().from("products").select(SELECT).eq("club_only", false).order("sort_order").order("name")) as unknown as Product[]).map(tidy).filter(sellable));
+export const getProducts = async () => (await shelf()).filter((p) => !forMembers(p));
 export async function getClubProducts() {
   return (check(await publicClient().from("products").select(SELECT).or(`club_only.eq.true,members_until.gt.${new Date().toISOString()}`).neq("status", "coming_soon").order("sort_order").order("name")) as unknown as Product[]).map(tidy).filter(sellable);
 }
-export async function getProduct(slug: string) {
+export const getProduct = cache(async (slug: string) => {
+  const known = (await shelf()).find((p) => p.slug === slug); // packs for members are not on the shelf
+  if (known) return known;
   const p = check(await publicClient().from("products").select(SELECT).eq("slug", slug).maybeSingle()) as unknown as Product | null;
   return p && sellable(tidy(p)) ? p : null;
-}
-export const getCategories = async () =>
-  check(await publicClient().from("categories").select("id, parent_id, slug, name, description, image_url").order("sort_order").order("name")) as Category[];
+});
+export const getCategories = cache(async () =>
+  check(await publicClient().from("categories").select("id, parent_id, slug, name, description, image_url").order("sort_order").order("name")) as Category[]);
 
-export async function getStore() {
+export const getStore = cache(async () => {
   const db = publicClient();
   const [settings, bar] = await Promise.all([
     db.from("store_settings").select("*").single(),
     db.from("announcements").select("id, label, message, code, link_url, link_label").order("sort_order").order("created_at"),
   ]);
   return { settings: check(settings), announcements: check(bar) ?? [] };
-}
-export async function getReviews(productId: string) {
-  return check(await publicClient().from("reviews").select("id, display_name, location, image_url, rating, body, created_at").eq("product_id", productId).order("created_at", { ascending: false }).limit(50)) ?? [];
+});
+/** By the product's address, so it can be asked for together with the product. */
+export async function getReviews(slug: string) {
+  const rows = check(await publicClient().from("reviews").select("id, display_name, location, image_url, rating, body, created_at, product:products!inner(slug)").eq("product.slug", slug).order("created_at", { ascending: false }).limit(50)) ?? [];
+  return rows.map(({ id, display_name, location, image_url, rating, body, created_at }) => ({ id, display_name, location, image_url, rating, body, created_at }));
 }
 
 export type Recipe = { id: string; slug: string; title: string; minutes: number; kind: string; summary: string; image_url: string | null; ingredients: string[]; steps: string[] };
-export const getRecipes = async () => (check(await publicClient().from("recipes").select("id, slug, title, minutes, kind, summary, image_url, ingredients, steps").order("sort_order")) ?? []) as Recipe[];
+export const getRecipes = cache(async () => (check(await publicClient().from("recipes").select("id, slug, title, minutes, kind, summary, image_url, ingredients, steps").order("sort_order")) ?? []) as Recipe[]);
 
 export type LabReport = { id: string; title: string; batch_number: string | null; lab_name: string | null; tested_on: string | null; results: { label: string; value: string }[]; file_url: string | null; product: { name: string; slug: string } | null };
 export const getLabReports = async () =>
@@ -90,8 +92,8 @@ export async function getAllReviews() {
 }
 
 /** The assistant's welcome, or null when chat is off. The rest of its settings stay on the server. */
-export async function getChatIntro(): Promise<{ welcome: string; nudge: boolean } | null> {
+export const getChatIntro = cache(async (): Promise<{ welcome: string; nudge: boolean } | null> => {
   if (!process.env.SUPABASE_SECRET_KEY) return null;
   const { data } = await serviceClient().from("chat_settings").select("chat_enabled, welcome, nudge_enabled").maybeSingle();
   return data?.chat_enabled ? { welcome: data.welcome, nudge: data.nudge_enabled } : null;
-}
+});

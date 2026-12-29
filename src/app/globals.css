@@ -105,8 +105,14 @@
   .bee { offset-rotate: 0deg; animation: bee 15s ease-in-out infinite alternate; }
   .bee-wing { transform-origin: 50% 100%; animation: wing 0.14s linear infinite alternate; }
   .drift { animation: drift 24s ease-in-out infinite alternate; }
+  /* a page is on its way (components/going.tsx) */
+  .going { position: fixed; inset: 0 0 auto; z-index: 90; height: 3px; pointer-events: none; transform-origin: 0 50%; background: linear-gradient(90deg, var(--color-gold), var(--color-gold-light)); box-shadow: 0 0 8px rgb(196 154 69 / 0.7); animation: going 8s cubic-bezier(0.1, 0.75, 0.2, 1) both; }
+  a:has(> [data-going]), button[aria-busy="true"] { opacity: 0.65; cursor: progress; }
+  .recount { transition: opacity 0.2s; }
+  .recount[aria-busy="true"] { opacity: 0.45; }
   .slow-zoom { animation: zoom 14s ease-out both; }
 }
+@keyframes going { from { transform: scaleX(0.08); } to { transform: scaleX(0.94); } }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes bee { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @keyframes wing { from { transform: scaleY(1); } to { transform: scaleY(0.72); } }

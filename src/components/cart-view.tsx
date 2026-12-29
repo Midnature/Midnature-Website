@@ -67,7 +67,7 @@ export function CartLines({ q, cart }: { q: Quote; cart: { items: CartItem[] } }
 }
 
 export function CartView() {
-  const { cart, quote: q, suggestions, error } = useQuote({ suggest: true });
+  const { cart, quote: q, suggestions, error, busy } = useQuote({ suggest: true });
   if (!cart.items.length) return <div className="card border-dashed py-20 text-center"><p className="text-muted">Your cart is empty.</p><Link href="/shop" className="pill-green mt-5">Shop the harvest</Link></div>;
   if (!q) return <p role={error ? "alert" : undefined} className={`py-16 ${error ? "text-bad" : "text-muted"}`}>{error ?? "Loading your cart…"}</p>;
   return (
@@ -76,7 +76,7 @@ export function CartView() {
       <aside className="card space-y-6 border-gold/50 p-6 lg:sticky lg:top-32">
         <CouponBox q={q} />
         {!!q.free_shipping_over && q.shipping > 0 && q.free_shipping_over > q.subtotal - q.discount && <p className="text-sm">Add {rupees(q.free_shipping_over - (q.subtotal - q.discount))} more for free delivery.</p>}
-        <Totals q={q} />
+        <div aria-busy={busy} className="recount"><Totals q={q} /></div>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         {q.problems.length ? <p className="text-sm text-bad">Fix the items marked in red to check out.</p> : <Link href="/checkout" className="pill-gold w-full">Check out</Link>}
       </aside>

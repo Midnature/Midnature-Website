@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { siteUrl } from "@/lib/env";
+import { GoingBar } from "@/components/going";
 import "./globals.css";
 
 export const generateMetadata = (): Metadata => ({
@@ -23,7 +24,7 @@ export const generateMetadata = (): Metadata => ({
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" className="h-full antialiased">
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col"><GoingBar />{children}</body>
     </html>
   );
 }

@@ -29,11 +29,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Props) {
-  const p = await getProduct((await params).slug);
+  const { slug } = await params, tried = Object.values(RECIPE_HONEY).includes(slug);
+  // Everything at once: each question to the database is a trip to Mumbai, however far away the page is drawn.
+  const [p, products, reviews, club, { settings: s }, allRecipes] = await Promise.all([getProduct(slug), getProducts(), getReviews(slug), getClub(), getStore(), tried ? getRecipes() : []]);
   if (!p) notFound();
-  const [reviews, club, { settings: s }] = await Promise.all([getReviews(p.id), getClub(), getStore()]);
   const own = forMembers(p), { story, note } = splitNote(p.description), asked = ASKED[p.slug];
-  const recipes = Object.values(RECIPE_HONEY).includes(p.slug) ? (await getRecipes()).filter((r) => RECIPE_HONEY[r.slug] === p.slug) : [];
+  const recipes = allRecipes.filter((r) => RECIPE_HONEY[r.slug] === p.slug);
   const rating = reviews.length ? { count: reviews.length, average: reviews.reduce((n, r) => n + r.rating, 0) / reviews.length } : null;
   const url = absolute(`/products/${p.slug}`), sold = p.status !== "coming_soon" && p.variants.length > 0;
   // One flat delivery price can be stated; a price that depends on the size of the order can't.
@@ -46,7 +47,7 @@ export default async function ProductPage({ params }: Props) {
     ...(rating && { aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average.toFixed(1), reviewCount: rating.count }, review: reviews.slice(0, 10).map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.display_name }, datePublished: r.created_at.slice(0, 10), reviewBody: r.body, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 } })) }),
   };
   const facts = [["Ingredients", p.ingredients], ["Storage", p.storage_info], ["Shelf life", p.shelf_life], ["Brand", p.brand]].filter(([, v]) => v);
-  const others = (await getProducts()).filter((x) => x.id !== p.id);
+  const others = products.filter((x) => x.id !== p.id);
   // Packs that hold this honey come first, so the two are easy to find from each other.
   const packs = others.filter((x) => x.contents.some((c) => c.item.slug === p.slug));
   const more = packs.length ? packs.slice(0, 4) : others.filter((x) => x.status !== "coming_soon").slice(0, 4);

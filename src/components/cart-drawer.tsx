@@ -11,7 +11,7 @@ import { cartActions, useDrawer, useQuote } from "@/lib/cart";
 import { rupees } from "@/lib/format";
 
 function Contents() {
-  const { cart, quote: q, suggestions, error } = useQuote({ suggest: true });
+  const { cart, quote: q, suggestions, error, busy } = useQuote({ suggest: true });
   const count = cart.items.reduce((n, i) => n + i.quantity, 0);
   const ref = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -50,7 +50,7 @@ function Contents() {
                 <div className="mb-3 text-sm"><p>{left > 0 ? <>Add <strong>{rupees(left)}</strong> more for free delivery</> : "You've got free delivery"}</p>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand"><m.div className="h-full rounded-full bg-gold" animate={{ width: `${Math.min(100, ((q.subtotal - q.discount) / q.free_shipping_over) * 100)}%` }} /></div></div>
               )}
-              <p className="flex justify-between text-lg font-bold"><span>Items</span><span className="tabular-nums">{rupees(q.subtotal)}</span></p>
+              <p aria-busy={busy} className="recount flex justify-between text-lg font-bold"><span>Items</span><span className="tabular-nums">{rupees(q.subtotal)}</span></p>
               <p className="mb-3 text-sm text-muted">Delivery and coupons are worked out next.</p>
               <div className="grid grid-cols-2 gap-3"><Link href="/cart" className="pill-line px-4!" onClick={() => cartActions.open(false)}>View cart</Link><Link href="/checkout" className="pill-gold px-4!" onClick={() => cartActions.open(false)}>Check out</Link></div>
             </div>

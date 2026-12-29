@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useGo } from "@/components/going";
 import { useState } from "react";
 import { ChevronDown, Minus, Play, Plus } from "lucide-react";
 import { NoPhoto, Price, percentOff } from "@/components/product-card";
@@ -41,7 +41,7 @@ export function Quantity({ value, max, onChange, name }: { value: number; max: n
 }
 
 export function ProductBuy({ variants, soon, productId, name, club }: { variants: Variant[]; soon: string[]; productId: string; name: string; club?: { percent?: number; only?: string } }) {
-  const router = useRouter();
+  const { go, pending } = useGo();
   const [id, setId] = useState((variants.find((v) => v.available > 0) ?? variants[0]).id);
   const [n, setN] = useState(1);
   const v = variants.find((x) => x.id === id)!;
@@ -78,7 +78,7 @@ export function ProductBuy({ variants, soon, productId, name, club }: { variants
           <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-[auto_1fr_1fr]">
             <div className="col-span-2 xl:col-span-1"><Quantity value={n} max={max} onChange={setN} name="to add" /></div>
             <button className="pill-green px-4!" onClick={() => { cartActions.add(v.id, n); cartActions.open(true); }}>Add to cart</button>
-            <button className="pill-gold px-4!" onClick={() => { cartActions.add(v.id, n); router.push("/checkout"); }}>Buy now</button>
+            <button className="pill-gold px-4!" onClick={() => { cartActions.add(v.id, n); go("/checkout"); }} aria-busy={pending}>Buy now</button>
           </div>
           {v.available <= 5 && <p className="mt-3 text-sm font-medium text-warn">Only {v.available} left</p>}
         </>

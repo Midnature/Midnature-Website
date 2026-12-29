@@ -1,14 +1,15 @@
 import "server-only";
+import { cache } from "react";
 import { today } from "@/lib/format";
 import { publicClient } from "@/lib/supabase/public";
 import { userClient } from "@/lib/supabase/server";
 
 export type ClubTerms = { is_open: boolean; price_paise: number; term_months: number; percent_off: number; birthday_percent: number };
-export async function getClub(): Promise<ClubTerms | null> {
+export const getClub = cache(async (): Promise<ClubTerms | null> => {
   const { data, error } = await publicClient().from("club_settings").select("is_open, price_paise, term_months, percent_off, birthday_percent").maybeSingle();
   if (error) console.error("Club terms not read", error.message);
   return data && { ...data, percent_off: Number(data.percent_off), birthday_percent: Number(data.birthday_percent) };
-}
+});
 export const yearly = (c: ClubTerms) => (c.term_months === 12 ? "year" : `${c.term_months} months`);
 
 export type Membership = {

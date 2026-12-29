@@ -2,7 +2,7 @@
 import { ChevronDown, ShoppingBag, Star, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/link";
-import { useRouter } from "next/navigation";
+import { useGo } from "@/components/going";
 import { useState } from "react";
 import { Drawing } from "@/components/drawing";
 import { NotifyMe } from "@/components/small-forms";
@@ -31,7 +31,7 @@ export const NoPhoto = ({ name, className = "" }: { name: string; className?: st
 );
 
 export function ProductCard({ product: p, rating }: { product: Product; rating?: Rating }) {
-  const router = useRouter();
+  const { go, pending } = useGo();
   const [id, setId] = useState((p.variants.find((v) => v.available > 0) ?? p.variants[0])?.id);
   const v = p.variants.find((x) => x.id === id);
   const img = p.images[0];
@@ -79,7 +79,7 @@ export function ProductCard({ product: p, rating }: { product: Product; rating?:
               <div className="mt-3 sm:mt-4"><Price price={v.price_paise} mrp={v.mrp_paise} size="text-xl sm:text-2xl" /></div>
               {out ? <div className="mt-3 sm:mt-4"><NotifyMe productId={p.id} name={p.name} out /></div> : (
                 <div className="mt-3 grid grid-cols-2 gap-1.5 max-[24rem]:[&_svg]:hidden sm:mt-4 sm:gap-2.5">
-                  <button className="pill-gold min-h-11! gap-1.5! rounded-xl! px-2! py-2! sm:gap-2.5! sm:px-3!" onClick={() => { cartActions.add(v.id, 1); router.push("/checkout"); }}><Zap aria-hidden size={16} />Buy<span className="sr-only"> {p.name} now</span></button>
+                  <button className="pill-gold min-h-11! gap-1.5! rounded-xl! px-2! py-2! sm:gap-2.5! sm:px-3!" onClick={() => { cartActions.add(v.id, 1); go("/checkout"); }} aria-busy={pending}><Zap aria-hidden size={16} />Buy<span className="sr-only"> {p.name} now</span></button>
                   <button className="pill-green min-h-11! gap-1.5! rounded-xl! px-2! py-2! sm:gap-2.5! sm:px-3!" onClick={() => { cartActions.add(v.id, 1); cartActions.open(true); }}><ShoppingBag aria-hidden size={16} className="text-gold" />Add<span className="sr-only"> {p.name} to cart</span></button>
                 </div>
               )}

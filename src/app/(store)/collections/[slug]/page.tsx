@@ -23,11 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Collection({ params }: Props) {
   const { slug } = await params;
-  const all = await getCategories();
+  const [all, everything, reviews] = await Promise.all([getCategories(), getProducts(), getAllReviews()]);
   const c = all.find((x) => x.slug === slug);
   if (!c) notFound();
   const subs = all.filter((x) => x.parent_id === c.id);
-  const [products, reviews] = await Promise.all([getProducts({ categoryIds: [c.id, ...subs.map((x) => x.id)] }), getAllReviews()]);
+  const products = everything.filter((p) => p.category.id === c.id || p.category.parent_id === c.id);
   const words = SHELVES[slug], over = all.find((x) => x.id === c.parent_id), lead = c.description ?? words?.lead;
   return (
     <>

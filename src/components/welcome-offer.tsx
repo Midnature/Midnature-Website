@@ -1,6 +1,6 @@
 "use client";
 import { X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useGo } from "@/components/going";
 import { useEffect, useRef, useState } from "react";
 import { useCart, cartActions } from "@/lib/cart";
 import { rupees } from "@/lib/format";
@@ -14,7 +14,7 @@ const remember = () => { try { localStorage.setItem(KEY, String(Date.now())); } 
 
 /** Once, 3.5 seconds after the home page opens. The server decides who gets the discount: this only fills in the code. */
 export function WelcomeOffer({ o }: { o: Offer }) {
-  const box = useRef<HTMLDialogElement>(null), router = useRouter(), cart = useCart();
+  const box = useRef<HTMLDialogElement>(null), { go } = useGo(), cart = useCart();
   const [used, setUsed] = useState(false);
   const applied = cart.coupon === o.code;
   useEffect(() => {
@@ -35,7 +35,7 @@ export function WelcomeOffer({ o }: { o: Offer }) {
       </div>
       <div className="px-6 pt-6 pb-7 text-center"><p className="display text-[1.7rem] leading-tight">Enjoy {o.percent}% OFF Your First Order</p>
         <p className="mt-3 text-sm text-muted">Code <strong className="text-ink">{o.code}</strong>{o.min_order > 0 && `, on orders over ${rupees(o.min_order)}`}{o.max_discount ? `, up to ${rupees(o.max_discount)} off` : ""}. {o.open ? "It comes off in your cart." : "You can use it as soon as ordering opens."}</p>
-        <button autoFocus className="pill-gold mt-5 w-full" disabled={used} onClick={() => { setUsed(true); cartActions.setCoupon(o.code); close(); router.push("/shop"); }}>Shop with {o.percent}% off</button>
+        <button autoFocus className="pill-gold mt-5 w-full" disabled={used} onClick={() => { setUsed(true); cartActions.setCoupon(o.code); close(); go("/shop"); }}>Shop with {o.percent}% off</button>
         <button className="link mt-3 text-sm text-muted" onClick={close}>No thanks</button></div>
     </dialog>
   );

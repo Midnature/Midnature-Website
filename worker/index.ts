@@ -18,16 +18,20 @@ type Shop = { fetch(r: Request, o?: { cache: "no-store" }): Promise<Response>; c
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; exports: { ShopPages: Shop } };
 type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: string; NEXT_PUBLIC_SUPABASE_URL?: string; NEXT_PUBLIC_SUPABASE_ANON_KEY?: string };
 
-const FRESH = 300; // seconds a page is served as it is
-const STALE = 900; // for this long after that it is still served, while a new one is made behind it
+// A kept page is thrown away the moment something on it changes (clearShop below), so these can be long.
+const FRESH = 3600; // seconds a page is served as it is
+const STALE = 82800; // for this long after that it is still served, while a new one is made behind it
 const PUBLIC = /^\/(shop|honey-guide|harvest-club|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
-// Admin pages whose changes show in the shop. Saving on one of them clears the kept pages.
-const SHOWS = /^\/admin\/(products|categories|inventory|orders|announcements|settings|recipes|lab-reports|reviews|videos|club|coupons|support\/setup)(\/|$)/;
+// Saving anything in the admin clears the kept pages, except on these pages, whose work never shows in the shop.
+const HIDDEN = /^\/admin\/(enquiries|expenses|reports|invoices|print|activity|backups|customers|notify|offline-bills|support(?!\/setup))(\/|$)/;
 // Customers change stock too: an order and a payment both do.
 const SELLS = /^\/(api\/checkout|api\/razorpay\/(verify|webhook))$/;
 // What Next.js looks at when it answers a click inside the site.
 const SHAPE = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
 const KEY = "mn-key";
+// What the shop shows, by its name in the change log. Orders and stock are looked at through the stock table.
+const SHOWN = ["products", "product_variants", "product_images", "product_contents", "categories", "coupons", "announcements", "store_settings", "chat_settings", "club_settings", "honey_selections", "recipes", "lab_reports", "reviews", "ugc_videos"];
+const TICK = 10; // minutes between the checks in changedSince, as in wrangler.jsonc
 
 const hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -73,7 +77,31 @@ function homeFor(request: Request, url: URL, env: Env): string | null {
   return url.hostname === home.hostname && url.protocol === home.protocol ? null : home.origin + url.pathname + url.search;
 }
 
-const clearShop = (ctx: ExecutionContext) => ctx.exports.ShopPages.clear().then(() => console.log("Kept shop pages cleared"), (e) => console.error("Kept pages not cleared", e));
+/** Twice: a page that was being drawn from the old data during the first clearing could otherwise be kept after it. */
+const clearShop = async (ctx: ExecutionContext) => {
+  for (const wait of [0, 6000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    await ctx.exports.ShopPages.clear().then(() => console.log("Kept shop pages cleared"), (e) => console.error("Kept pages not cleared", e));
+  }
+};
+
+/** The safety net. Offers that begin or end by the clock, and changes made in the database itself, pass no admin page. */
+async function changedSince(from: Date, to: Date, env: Env): Promise<boolean> {
+  const { base, secret } = settings(env), a = from.toISOString(), z = to.toISOString();
+  if (!secret) return false;
+  const due = (c: string) => `and(${c}.gte.${a},${c}.lte.${z})`;
+  const ask = [
+    `audit_log?select=id&at=gte.${a}&entity=in.(${SHOWN.join()})`, `inventory?select=variant_id&updated_at=gte.${a}`, `products?select=id&or=(${due("members_until")})`,
+    ...["coupons", "announcements"].map((t) => `${t}?select=id&or=(${due("starts_at")},${due("ends_at")})`),
+  ];
+  const found = await Promise.all(ask.map(async (q) => {
+    const r = await fetch(`${projectUrl(base)}/rest/v1/${q}&limit=1`, { headers: { apikey: secret, ...(secret.startsWith("sb_") ? {} : { authorization: `Bearer ${secret}` }) } });
+    const said = await r.text();
+    if (!r.ok) throw new Error(`${q.split("?")[0]}: ${r.status} ${said.slice(0, 200)}`);
+    return said !== "[]";
+  }));
+  return found.includes(true);
+}
 
 const settings = (env: Env) => ({ base: env.NEXT_PUBLIC_SUPABASE_URL ?? built.NEXT_PUBLIC_SUPABASE_URL, key: env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? built.NEXT_PUBLIC_SUPABASE_ANON_KEY, secret: env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY });
 const jarOf = (request: Request) => new Map(parseCookieHeader(request.headers.get("cookie") ?? "").map((c) => [c.name, c.value ?? ""]));
@@ -153,14 +181,18 @@ const worker = {
       out = new Response(out.body, out);
       set.forEach((c) => out.headers.append("set-cookie", c));
       if (!out.headers.has("cache-control")) out.headers.set("cache-control", "private, no-store");
-      const saved = SHOWS.test(url.pathname) && out.headers.getSetCookie().some((c) => c.startsWith("mn_fresh=1"));
+      const saved = url.pathname.startsWith("/admin") && !HIDDEN.test(url.pathname) && out.headers.getSetCookie().some((c) => c.startsWith("mn_fresh=1"));
       if (request.method === "POST" && (saved || (SELLS.test(url.pathname) && out.status < 400))) ctx.waitUntil(clearShop(ctx));
     }
     if (url.hostname.endsWith(".workers.dev")) out.headers.set("x-robots-tag", "noindex"); // test address: keep it out of Google
     return out;
   },
 
-  async scheduled(_: unknown, env: Env, ctx: ExecutionContext) {
+  async scheduled(event: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext) {
+    if (event.cron.startsWith("*/")) { // the short check; everything below is the nightly job
+      if (await changedSince(new Date(event.scheduledTime - (TICK + 1) * 60e3), new Date(event.scheduledTime), env)) await clearShop(ctx);
+      return;
+    }
     const r: Response = await next.fetch(new Request("https://midnature.internal/api/cron/nightly", { headers: { authorization: `Bearer ${env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY}` } }), env, ctx);
     const said = await r.text();
     if (!r.ok) throw new Error(`Nightly job failed: ${r.status} ${said.slice(0, 300)}`);

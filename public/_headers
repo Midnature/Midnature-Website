@@ -1,0 +1,17 @@
+# How long a visitor's own browser keeps our files, so it doesn't ask again on every page.
+# The build names these after their contents: a changed file gets a new name.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+# These keep their names, so they are looked at again after a day (the old one is shown meanwhile).
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/art/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/logo*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/favicon*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/site.webmanifest
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
