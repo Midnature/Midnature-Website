@@ -93,7 +93,9 @@ First decide what is broken.
 | A photo or video is gone | Restore, **Photos and videos only**, to **The live shop**. It puts back what is missing or different and deletes nothing |
 | Records are wrong or deleted | Section A |
 | The Supabase project is gone or won't open | Section B |
-| The website is down but the data is fine | Cloudflare > the Worker > **Deployments** > roll back. No restore needed |
+| The website is down but the data is fine | Cloudflare > the Worker > **Deployments** > roll back, but never to a version older than "Later clocks can't start the nightly job" (30 December 2026). Then save anything once in the admin (for example **Settings > Save shop settings**), so no page kept by that older version is shown. No restore needed |
+
+After **any** restore of records, save something once in the admin too. A restore doesn't pass through the change log, so the kept shop pages can't notice it by themselves.
 
 ### A. Put the live shop back to an earlier moment
 

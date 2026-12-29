@@ -108,3 +108,11 @@ Kept in the repository and run by GitHub on every push to `launch` (Actions > Ch
 After each publish, Actions > Live site asks the real site from outside: domains, pages, and that every forged webhook is refused.
 
 Run by hand in a browser against an isolated copy with invented records: orders, payments, courier bookings and emails with stand-ins for Razorpay, Shiprocket and Resend, the ordering lock, checkout for guests, sign-in and sign-up, chat, admin pages, every new feature above, layouts from 320 to 1366 pixels, and accessibility.
+
+## Faster pages (30 December 2026)
+
+Browsers keep our files, Cloudflare keeps finished shop pages for up to a day and one copy serves everybody, product pages ask the database everything at once, and a gold line shows that a page is on its way. No database change.
+
+Kept pages are cleared by: any save in the admin that can show in the shop, an order, the nightly job, and a check every 10 minutes that looks for changes made directly in the database and for offers that began or ended. Cart, checkout, accounts and the admin are never kept.
+
+To go back: Cloudflare > the Worker > Deployments > "Later clocks can't start the nightly job" > Rollback, then save anything once in the admin. **Not to anything older:** Cloudflare doesn't put its clocks back, and older code would run the nightly job every 10 minutes.

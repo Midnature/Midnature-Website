@@ -14,7 +14,7 @@ import { default as next } from "../.open-next/worker.js";
 import { production as built } from "../.open-next/cloudflare/next-env.mjs";
 import { projectUrl } from "../src/lib/project-url";
 
-type Shop = { fetch(r: Request, o?: { cache: "no-store" }): Promise<Response>; clear(): Promise<unknown> };
+type Shop = { fetch(r: Request, o?: { cache: "no-store" }): Promise<Response>; clear(): Promise<boolean> };
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; exports: { ShopPages: Shop } };
 type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: string; NEXT_PUBLIC_SUPABASE_URL?: string; NEXT_PUBLIC_SUPABASE_ANON_KEY?: string };
 
@@ -24,14 +24,14 @@ const STALE = 82800; // for this long after that it is still served, while a new
 const PUBLIC = /^\/(shop|honey-guide|harvest-club|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
 // Saving anything in the admin clears the kept pages, except on these pages, whose work never shows in the shop.
 const HIDDEN = /^\/admin\/(enquiries|expenses|reports|invoices|print|activity|backups|customers|notify|offline-bills|support(?!\/setup))(\/|$)/;
-// Customers change stock too: an order and a payment both do.
-const SELLS = /^\/(api\/checkout|api\/razorpay\/(verify|webhook))$/;
+// An order takes jars off the shelf at once. The payment that follows changes no number people see.
+const SELLS = /^\/api\/checkout$/;
 // What Next.js looks at when it answers a click inside the site.
 const SHAPE = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch", "next-url"];
 const KEY = "mn-key";
 // What the shop shows, by its name in the change log. Orders and stock are looked at through the stock table.
 const SHOWN = ["products", "product_variants", "product_images", "product_contents", "categories", "coupons", "announcements", "store_settings", "chat_settings", "club_settings", "honey_selections", "recipes", "lab_reports", "reviews", "ugc_videos"];
-const TICK = 10; // minutes between the checks in changedSince, as in wrangler.jsonc
+const TICK = 10; // minutes between the checks below, as in wrangler.jsonc
 
 const hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -89,7 +89,7 @@ export class ShopPages extends WorkerEntrypoint<Env> {
     if (keep) out.set("cache-tag", "shop");
     return new Response(body, { status: r.status, headers: out });
   }
-  async clear() { return (this.ctx as unknown as { cache?: { purge(o: { tags: string[] }): Promise<unknown> } }).cache?.purge({ tags: ["shop"] }); }
+  async clear() { return (await (this.ctx as unknown as { cache?: { purge(o: { tags: string[] }): Promise<{ success?: boolean }> } }).cache?.purge({ tags: ["shop"] }))?.success !== false; }
 }
 
 /** The shop has one home, SITE_URL. Carts and sign-ins belong to one address, and emailed links go there, so visitors who
@@ -100,18 +100,25 @@ function homeFor(request: Request, url: URL, env: Env): string | null {
   return url.hostname === home.hostname && url.protocol === home.protocol ? null : home.origin + url.pathname + url.search;
 }
 
-/** Twice: a page that was being drawn from the old data during the first clearing could otherwise be kept after it. */
-const clearShop = async (ctx: ExecutionContext) => {
-  for (const wait of [0, 6000]) {
+/** Cloudflare allows 25 clearings at once and then 5 a minute, and only says "no" quietly: so look, and try again.
+    `twice` is for changes people make: a page that was being drawn from the old data during the first clearing could
+    otherwise be kept after it. If every try is refused, the ten-minute check sees the same change and clears again. */
+const clearShop = async (ctx: ExecutionContext, twice = true) => {
+  let left = twice ? 2 : 1;
+  for (const wait of [0, 6000, 8000, 12000]) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
-    await ctx.exports.ShopPages.clear().then(() => console.log("Kept shop pages cleared"), (e) => console.error("Kept pages not cleared", e));
+    const done = await ctx.exports.ShopPages.clear().catch((e) => { console.error("Kept pages not cleared", e); return false; });
+    if (done) console.log("Kept shop pages cleared"); else console.warn("Clearing refused, trying again");
+    if (done && --left === 0) return;
   }
+  console.error("Kept pages not cleared");
 };
 
 /** The safety net. Offers that begin or end by the clock, and changes made in the database itself, pass no admin page. */
 async function changedSince(from: Date, to: Date, env: Env): Promise<boolean> {
   const { base, secret } = settings(env), a = from.toISOString(), z = to.toISOString();
   if (!secret) return false;
+  if ((to.getTime() + 5.5 * 3600e3) % 864e5 < TICK * 60e3) return true; // a new day in India: the club's choice of the month
   const due = (c: string) => `and(${c}.gte.${a},${c}.lte.${z})`;
   const ask = [
     `audit_log?select=id&at=gte.${a}&entity=in.(${SHOWN.join()})`, `inventory?select=variant_id&updated_at=gte.${a}`, `products?select=id&or=(${due("members_until")})`,
@@ -208,7 +215,7 @@ const worker = {
       set.forEach((c) => out.headers.append("set-cookie", c));
       if (!out.headers.has("cache-control")) out.headers.set("cache-control", "private, no-store");
       const saved = url.pathname.startsWith("/admin") && !HIDDEN.test(url.pathname) && out.headers.getSetCookie().some((c) => c.startsWith("mn_fresh=1"));
-      if (request.method === "POST" && (saved || (SELLS.test(url.pathname) && out.status < 400))) ctx.waitUntil(clearShop(ctx));
+      if (request.method === "POST" && (saved || (SELLS.test(url.pathname) && out.status < 400))) ctx.waitUntil(clearShop(ctx, !!saved));
     }
     if (url.hostname.endsWith(".workers.dev")) out.headers.set("x-robots-tag", "noindex"); // test address: keep it out of Google
     return out;
@@ -216,7 +223,8 @@ const worker = {
 
   async scheduled(event: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext) {
     if (event.cron.startsWith("*/")) { // the short check; everything below is the nightly job
-      if (await changedSince(new Date(event.scheduledTime - (TICK + 1) * 60e3), new Date(event.scheduledTime), env)) await clearShop(ctx);
+      // Looks back over two checks, so one that failed or never ran is made up for.
+      if (await changedSince(new Date(event.scheduledTime - (2 * TICK + 1) * 60e3), new Date(event.scheduledTime), env)) await clearShop(ctx);
       return;
     }
     const r: Response = await next.fetch(new Request("https://midnature.internal/api/cron/nightly", { headers: { authorization: `Bearer ${env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY}` } }), env, ctx);
