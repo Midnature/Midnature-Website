@@ -160,7 +160,9 @@ const worker = {
     return out;
   },
 
-  async scheduled(_: unknown, env: Env, ctx: ExecutionContext) {
+  async scheduled(event: { cron: string }, env: Env, ctx: ExecutionContext) {
+    // Clocks stay as they are when Cloudflare goes back to an earlier version. A later version's clock must not start this.
+    if (event.cron !== "30 19 * * *") return;
     const r: Response = await next.fetch(new Request("https://midnature.internal/api/cron/nightly", { headers: { authorization: `Bearer ${env.SUPABASE_SECRET_KEY ?? (built as Env).SUPABASE_SECRET_KEY}` } }), env, ctx);
     const said = await r.text();
     if (!r.ok) throw new Error(`Nightly job failed: ${r.status} ${said.slice(0, 300)}`);
