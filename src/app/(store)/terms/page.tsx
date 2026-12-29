@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 
-export const metadata: Metadata = { title: "Terms and conditions", description: "The terms for buying from MIDNATURE.", alternates: { canonical: "/terms" } };
+export const metadata: Metadata = pageMeta({ title: "Terms & Conditions", description: "The terms for buying honey and other foods from MIDNATURE: orders, prices, payment, delivery and memberships.", path: "/terms" });
 export default function Terms() {
   return (
     <Page narrow><Title>Terms and conditions</Title><div className="prose-x">

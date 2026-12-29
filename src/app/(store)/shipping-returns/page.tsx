@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 import { getStore } from "@/lib/catalog";
 import { rupees } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Shipping and returns", description: "How MIDNATURE orders are delivered, and what happens if something goes wrong.", alternates: { canonical: "/shipping-returns" } };
+export const metadata: Metadata = pageMeta({ title: "Shipping & Returns", description: "How MIDNATURE honey is delivered across India, what delivery costs, and what to do about a damaged, leaking or wrong jar, a cancellation or a refund.", path: "/shipping-returns" });
 export default async function Shipping() {
   const { settings: s } = await getStore();
   const fee = s.shipping_fee_paise ? `Delivery costs ${rupees(s.shipping_fee_paise)} an order${s.free_shipping_over_paise ? `, and is free when your items come to ${rupees(s.free_shipping_over_paise)} or more` : ""}.` : "Delivery is free on every order.";

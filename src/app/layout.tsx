@@ -4,8 +4,8 @@ import "./globals.css";
 
 export const generateMetadata = (): Metadata => ({
   metadataBase: new URL(siteUrl()),
-  title: { default: "MIDNATURE | Honey and ghee", template: "%s | MIDNATURE" },
-  description: "Honey and ghee from MIDNATURE, delivered across India.",
+  title: { default: "MIDNATURE | Raw honey online", template: "%s | MIDNATURE" },
+  description: "Raw honey and honey combos from MIDNATURE, delivered across India.",
   // Plain files, so they never wake the Worker. Search engines want a square of 48 pixels or a multiple of it.
   icons: {
     icon: [
@@ -16,6 +16,7 @@ export const generateMetadata = (): Metadata => ({
     apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
   },
   manifest: "/site.webmanifest",
+  robots: { "max-image-preview": "large" }, // search results may show our pictures at full size
   openGraph: { siteName: "MIDNATURE", locale: "en_IN", type: "website" },
 });
 

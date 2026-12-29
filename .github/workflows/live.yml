@@ -32,3 +32,11 @@ jobs:
           say "nightly job is closed" "$(code $S/api/cron/nightly)" 404
           T=$(curl -s -m 20 $S/api/status); echo "::notice title=status::$T"
           exit $bad
+  search: # what Google finds: titles, addresses, facts, links
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - run: sleep 260
+        if: github.event_name == 'push'
+      - run: node tools/seo-check.mjs https://midnature.com

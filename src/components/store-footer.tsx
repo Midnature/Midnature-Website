@@ -5,7 +5,7 @@ import { Comb, Mandala } from "./decor";
 import { Newsletter } from "./small-forms";
 
 const COLS = [
-  { title: "Explore", links: [["/collections/honey", "Our Honey"], ["/collections/combos", "Honey Combos"], ["/collections/ghee", "Ghee & Pantry"], ["/harvest-club", "Harvest Club"], ["/lab-reports", "Lab Reports"], ["/recipes", "Recipes"], ["/our-story", "Our Story"]] },
+  { title: "Explore", links: [["/collections/honey", "Our Honey"], ["/collections/combos", "Honey Combos"], ["/collections/ghee", "Ghee & Pantry"], ["/harvest-club", "Harvest Club"], ["/honey-guide", "Honey Guide"], ["/lab-reports", "Lab Reports"], ["/recipes", "Recipes"], ["/our-story", "Our Story"]] },
   { title: "Customer care", links: [["/track", "Track an order"], ["/shipping-returns", "Shipping & returns"], ["/contact?subject=Bulk%20and%20gifting", "Bulk & gifting"], ["/contact", "Contact us"], ["/privacy", "Privacy policy"], ["/terms", "Terms & conditions"]] },
 ];
 

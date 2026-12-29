@@ -13,10 +13,11 @@ import { getClubProducts, getProducts, getStore } from "@/lib/catalog";
 import { getClub, getSelection, yearly } from "@/lib/club";
 import { memberPrice } from "@/lib/club-price";
 import { date, rupees } from "@/lib/format";
+import { Crumbs, pageMeta } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const c = await getClub();
-  return { title: "Harvest Club", description: c ? `The MIDNATURE Harvest Club: ${rupees(c.price_paise)} a ${yearly(c)}. ${c.percent_off}% off our honey, cash on delivery, early access and a card of your own.` : undefined, alternates: { canonical: "/harvest-club" } };
+  return pageMeta({ title: "Harvest Club: Honey Membership", description: c ? `Join the MIDNATURE Harvest Club for ${rupees(c.price_paise)} a ${yearly(c)}: ${c.percent_off}% off our honey, early access to new harvests and a card of your own. Paid once, never renewed by itself.` : "The MIDNATURE honey membership.", path: "/harvest-club" });
 }
 
 export default async function HarvestClub() {
@@ -39,6 +40,7 @@ export default async function HarvestClub() {
   ];
   return (
     <>
+      <Crumbs trail={[["Harvest Club", "/harvest-club"]]} />
       <section className="forest relative overflow-hidden text-white">
         <Comb id="club-hero" />
         <Sprig className="-bottom-12 left-[44%] hidden h-[82%] text-gold/30 lg:block" /><Sprig className="top-32 -right-14 h-56 -scale-x-100 text-gold/25 sm:h-80 lg:hidden" />

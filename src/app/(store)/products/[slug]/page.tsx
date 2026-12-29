@@ -9,9 +9,11 @@ import { Page } from "@/components/page";
 import { ProductCard, Stars } from "@/components/product-card";
 import { ProductBuy, ProductGallery } from "@/components/product-detail";
 import { ReviewCard } from "@/components/review-card";
-import { forMembers, getProduct, getProducts, getReviews } from "@/lib/catalog";
+import { Answers } from "@/components/answers";
+import { forMembers, getProduct, getProducts, getRecipes, getReviews, getStore } from "@/lib/catalog";
 import { getClub } from "@/lib/club";
-import { siteUrl } from "@/lib/env";
+import { Crumbs, Ld, absolute, orgId, pageMeta } from "@/lib/seo";
+import { ASKED, PHOTO_ALT, RECIPE_HONEY } from "@/lib/shop-words";
 import { date } from "@/lib/format";
 import { splitNote } from "@/lib/notebook";
 
@@ -22,30 +24,35 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!p) return {};
   const title = p.seo_title || p.name;
   const description = p.seo_description || p.short_description || p.description?.slice(0, 155) || `${p.name} from MIDNATURE.`;
-  return { title, description, alternates: { canonical: `/products/${p.slug}` }, openGraph: { title, description, images: p.images.slice(0, 1).map((i) => i.url) } };
+  const pic = p.images[0];
+  return pageMeta({ title, description, path: `/products/${p.slug}`, image: pic ? { url: pic.url, alt: pic.alt || p.name } : null });
 }
 
 export default async function ProductPage({ params }: Props) {
   const p = await getProduct((await params).slug);
   if (!p) notFound();
-  const [reviews, club] = await Promise.all([getReviews(p.id), getClub()]);
-  const own = forMembers(p);
-  const abs = (u: string) => (u.startsWith("/") ? siteUrl() + u : u);
-  const ld = {
-    "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.short_description ?? p.description ?? undefined, image: p.images.map((i) => abs(i.url)), brand: { "@type": "Brand", name: p.brand },
-    ...(p.variants.length && p.status !== "coming_soon" && { offers: p.variants.map((v) => ({ "@type": "Offer", name: v.label, sku: v.sku, price: (v.price_paise / 100).toFixed(2), priceCurrency: "INR", url: `${siteUrl()}/products/${p.slug}`, availability: `https://schema.org/${v.available > 0 ? "InStock" : "OutOfStock"}` })) }),
-    ...(reviews.length && { aggregateRating: { "@type": "AggregateRating", ratingValue: (reviews.reduce((n, r) => n + r.rating, 0) / reviews.length).toFixed(1), reviewCount: reviews.length } }),
+  const [reviews, club, { settings: s }] = await Promise.all([getReviews(p.id), getClub(), getStore()]);
+  const own = forMembers(p), { story, note } = splitNote(p.description), asked = ASKED[p.slug];
+  const recipes = Object.values(RECIPE_HONEY).includes(p.slug) ? (await getRecipes()).filter((r) => RECIPE_HONEY[r.slug] === p.slug) : [];
+  const rating = reviews.length ? { count: reviews.length, average: reviews.reduce((n, r) => n + r.rating, 0) / reviews.length } : null;
+  const url = absolute(`/products/${p.slug}`), sold = p.status !== "coming_soon" && p.variants.length > 0;
+  // One flat delivery price can be stated; a price that depends on the size of the order can't.
+  const flat = !s.shipping_fee_paise || !s.free_shipping_over_paise;
+  // Not until it is on sale: a product with neither a price nor a review is an error to search engines.
+  const ld = sold && {
+    "@type": "Product", "@id": `${url}#product`, name: p.name, url, description: story || p.short_description || undefined, image: p.images.map((i) => absolute(i.url)), brand: { "@type": "Brand", name: p.brand }, category: p.category.name,
+    offers: p.variants.map((v) => ({ "@type": "Offer", name: `${p.name}, ${v.label}`, sku: v.sku, url, price: (v.price_paise / 100).toFixed(2), priceCurrency: "INR", itemCondition: "https://schema.org/NewCondition", availability: `https://schema.org/${v.available > 0 ? "InStock" : "OutOfStock"}`, seller: { "@type": "Organization", "@id": orgId(), name: "MIDNATURE" },
+      ...(flat && { shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: ((s.shipping_fee_paise ?? 0) / 100).toFixed(2), currency: "INR" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" } } }) })),
+    ...(rating && { aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average.toFixed(1), reviewCount: rating.count }, review: reviews.slice(0, 10).map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.display_name }, datePublished: r.created_at.slice(0, 10), reviewBody: r.body, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 } })) }),
   };
   const facts = [["Ingredients", p.ingredients], ["Storage", p.storage_info], ["Shelf life", p.shelf_life], ["Brand", p.brand]].filter(([, v]) => v);
-  const rating = reviews.length ? { count: reviews.length, average: reviews.reduce((n, r) => n + r.rating, 0) / reviews.length } : null;
   const others = (await getProducts()).filter((x) => x.id !== p.id);
   // Packs that hold this honey come first, so the two are easy to find from each other.
   const packs = others.filter((x) => x.contents.some((c) => c.item.slug === p.slug));
   const more = packs.length ? packs.slice(0, 4) : others.filter((x) => x.status !== "coming_soon").slice(0, 4);
-  const { story, note } = splitNote(p.description);
   return (
     <Page>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      {ld && <Ld data={ld} />}<Crumbs trail={[["Shop", "/shop"], [p.category.name, `/collections/${p.category.slug}`], [p.name, `/products/${p.slug}`]]} />
       <div className="grid items-start gap-7 md:grid-cols-2 md:gap-10 lg:gap-16">
         <ProductGallery images={p.images} video={p.video_url} name={p.name} />
         <div>
@@ -67,7 +74,7 @@ export default async function ProductPage({ params }: Props) {
       </div>
       {(p.tagline || p.story_image_url) && (
         <section className={`relative isolate mt-14 overflow-hidden sm:mt-20 ${p.story_image_url ? "grid items-center gap-7 md:grid-cols-2 md:gap-14" : "rounded-3xl bg-sand px-6 pt-12 pb-44 sm:px-12 sm:pt-16 sm:pb-56"}`}>
-          {p.story_image_url ? <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl bg-sand"><Image src={p.story_image_url} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" /></span> : <Drawing name={(["village", "lotus", "grass"] as const)[p.sort_order % 3]} className="inset-x-0 bottom-0 -z-10 h-40 w-full opacity-30 sm:h-52" />}
+          {p.story_image_url ? <span className="relative block aspect-[3/2] overflow-hidden rounded-3xl bg-sand"><Image src={p.story_image_url} alt={PHOTO_ALT[p.story_image_url] ?? ""} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" /></span> : <Drawing name={(["village", "lotus", "grass"] as const)[p.sort_order % 3]} className="inset-x-0 bottom-0 -z-10 h-40 w-full opacity-30 sm:h-52" />}
           <div className={p.story_image_url ? "" : "mx-auto max-w-2xl"}><h2 className="display text-3xl sm:text-4xl">{p.tagline || p.name}</h2>{p.tagline && story && <div className="mt-5 max-w-prose text-lg leading-relaxed whitespace-pre-line">{story}</div>}
             {p.tagline && note && <figure className="mt-7 flex max-w-prose items-start gap-4"><Image src="/images/mihi-face.jpg" alt="" width={56} height={56} className="size-14 shrink-0 rounded-full border border-gold/50 object-cover" /><div><blockquote className="font-serif text-lg leading-relaxed text-brand italic">{note}</blockquote><figcaption className="mt-1 text-sm text-muted">From MIHI&apos;s notebook</figcaption></div></figure>}</div>
         </section>
@@ -76,6 +83,10 @@ export default async function ProductPage({ params }: Props) {
         <section id="reviews" className="mt-14 scroll-mt-32 sm:mt-20"><h2 className="h-section">Reviews from buyers</h2>
           <ul className="mt-4 grid gap-6 sm:grid-cols-2">{reviews.map((r) => <li key={r.id}><ReviewCard r={r} /></li>)}</ul>
         </section>
+      )}
+      {asked && (
+        <section className="mt-14 grid gap-6 sm:mt-20 lg:grid-cols-[1fr_1.7fr] lg:gap-20"><div><h2 className="h-section">About {p.name}</h2><p className="mt-4 text-muted">Still deciding? <Link href="/honey-guide" className="link">How to choose a honey</Link></p>
+          {recipes.length > 0 && <p className="mt-2 text-muted">Cook with it: {recipes.map((r, i) => <span key={r.slug}>{i > 0 && ", "}<Link href={`/recipes/${r.slug}`} className="link">{r.title}</Link></span>)}</p>}</div><Answers list={asked} /></section>
       )}
       {more.length > 0 && <section className="mt-14 sm:mt-20"><h2 className="h-section mb-6 sm:mb-8">{packs.length ? `${p.name}, in good company` : "More from the harvest"}</h2><ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:gap-7 xl:grid-cols-4">{more.map((x) => <li key={x.id}><ProductCard product={x} /></li>)}</ul></section>}
     </Page>

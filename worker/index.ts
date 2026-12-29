@@ -20,7 +20,7 @@ type Env = Record<string, unknown> & { SUPABASE_SECRET_KEY?: string; SITE_URL?: 
 
 const FRESH = 300; // seconds a page is served as it is
 const STALE = 900; // for this long after that it is still served, while a new one is made behind it
-const PUBLIC = /^\/(shop|harvest-club|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
+const PUBLIC = /^\/(shop|honey-guide|harvest-club|our-story|lab-reports|shipping-returns|privacy|terms|recipes(\/[\w-]+)?|collections\/[\w-]+|products\/[\w-]+|sitemap\.xml)?$/;
 // Admin pages whose changes show in the shop. Saving on one of them clears the kept pages.
 const SHOWS = /^\/admin\/(products|categories|inventory|orders|announcements|settings|recipes|lab-reports|reviews|videos|club|coupons|support\/setup)(\/|$)/;
 // Customers change stock too: an order and a payment both do.
@@ -133,7 +133,7 @@ const worker = {
     if (url.pathname.startsWith("/api/cron")) return new Response("Not found", { status: 404 }); // only the clock below may run it
     if (!env.SITE_URL) process.env.SITE_URL ??= url.origin;
     const home = homeFor(request, url, env);
-    if (home) return new Response(null, { status: 302, headers: { location: home, "cache-control": "private, no-store" } });
+    if (home) return new Response(null, { status: 301, headers: { location: home, "cache-control": "public, max-age=3600" } }); // for good, so search engines count all four as one
 
     if (url.pathname === "/api/chat/news" || url.pathname === "/api/admin/chats/news") return chatNews(request, url, env);
 

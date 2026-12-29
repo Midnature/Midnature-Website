@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 
-export const metadata: Metadata = { title: "Privacy policy", description: "What MIDNATURE collects, why, and your choices.", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = pageMeta({ title: "Privacy Policy", description: "What MIDNATURE collects when you shop with us, why we need it, who helps us handle it, and the choices you have.", path: "/privacy" });
 export default function Privacy() {
   return (
     <Page narrow><Title>Privacy policy</Title><div className="prose-x">

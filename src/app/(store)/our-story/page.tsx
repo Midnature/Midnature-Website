@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { Crumbs, pageMeta } from "@/lib/seo";
 import Image from "next/image";
 import Link from "@/components/link";
 import { AskMihi } from "@/components/ask-mihi";
 import { Mandala } from "@/components/decor";
 import { getChatIntro } from "@/lib/catalog";
 
-export const metadata: Metadata = { title: "Our story", description: "Why MIDNATURE exists, and how our honey gets from the forest to your table.", alternates: { canonical: "/our-story" } };
+export const metadata: Metadata = pageMeta({ title: "Our Story: Honey With a Sense of Place", description: "Why MIDNATURE keeps each honey apart: one place, one season, one jar. Meet the forests and flowers behind our honeys, and MIHI, who notices them.", path: "/our-story" });
 
 const PLACES = [
   { src: "mangrove-mist", alt: "Mangroves reflected in still water on a misty morning", name: "Mangrove Gold", href: "/products/sundarban-wild-forest-honey", text: "Mangroves, with their roots in the tide.", at: "object-right", drop: "" },
@@ -16,7 +17,7 @@ const PLACES = [
 export default async function OurStory() {
   const chat = await getChatIntro();
   return (
-    <>
+    <><Crumbs trail={[["Our story", "/our-story"]]} />
       <div className="relative isolate flex min-h-[60svh] phone:min-h-[45svh] items-end overflow-hidden"><Image src="/images/jarfield.jpg" alt="Three MIDNATURE honey jars on a wooden table in front of a golden field at sunrise" fill preload sizes="100vw" className="-z-20 object-cover object-[70%_50%]" /><div className="absolute inset-0 -z-10 bg-linear-to-t from-brand-dark/85 via-brand-dark/20 to-transparent" />
         <div className="wrap py-9 sm:py-14 text-white"><h1 className="max-w-3xl font-serif text-3xl leading-tight font-bold sm:text-6xl">Honey should taste of somewhere</h1></div></div>
       <div className="relative overflow-hidden bg-white py-11 sm:py-16 lg:py-24"><Mandala className="-top-24 -right-32 w-96 text-gold/25" />

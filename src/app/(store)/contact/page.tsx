@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { sendEnquiry } from "../actions";
 import { Mail, PackageSearch } from "lucide-react";
 import Link from "@/components/link";
@@ -7,7 +8,7 @@ import { getStore } from "@/lib/catalog";
 import { AuthCard } from "@/components/auth-card";
 import { ActionForm, Field, Submit } from "@/components/form";
 
-export const metadata: Metadata = { title: "Contact us", description: "Get in touch with MIDNATURE.", alternates: { canonical: "/contact" } };
+export const metadata: Metadata = pageMeta({ title: "Contact Us", description: "Questions about honey, an order, bulk buying or corporate gifts? Email MIDNATURE or send us a message here.", path: "/contact" });
 export default async function Contact({ searchParams }: { searchParams: Promise<{ subject?: string }> }) {
   const { subject } = await searchParams;
   const email = (await getStore()).settings.support_email || SUPPORT_EMAIL;

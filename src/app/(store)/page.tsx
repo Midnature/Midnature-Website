@@ -20,7 +20,9 @@ import { NotifyMe } from "@/components/small-forms";
 import { getAllReviews, getCategories, getChatIntro, getLabReports, getProducts, getRecipes, getStore, getUgcVideos, getWelcomeOffer } from "@/lib/catalog";
 import { ClubSection } from "@/components/club-section";
 import { getClub } from "@/lib/club";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 import { siteUrl } from "@/lib/env";
+import { Ld, orgId, pageMeta } from "@/lib/seo";
 import { date } from "@/lib/format";
 
 
@@ -37,11 +39,10 @@ const CHECKS = [
   { icon: Leaf, t: "Origin", d: "Pollen under a microscope says which flowers made it." },
 ];
 
-export const metadata: Metadata = {
-  title: { absolute: "MIDNATURE | Honey, honey combos and ghee" },
-  description: "Honey from MIDNATURE, from light and floral to dark and rich. Honey combos, gifting, simple recipes and lab reports by batch, delivered across India.",
-  alternates: { canonical: "/" },
-};
+export const metadata: Metadata = pageMeta({
+  title: "MIDNATURE | Buy Raw Honey & Honey Combos Online in India", absolute: true, path: "/",
+  description: "Shop raw honey online from MIDNATURE: Kashmiri Acacia, wild Sundarban, Jamun and Sidr honey, honey combos and a gift basket, delivered across India.",
+});
 
 export default async function Home() {
   const [{ settings }, categories, products, club, recipes, reports, reviews, videos, offer, chat] = await Promise.all([getStore(), getCategories(), getProducts(), getClub(), getRecipes(), getLabReports(), getAllReviews(), getUgcVideos(), getWelcomeOffer(), getChatIntro()]);
@@ -58,7 +59,11 @@ export default async function Home() {
   const best = (id: string) => Math.max(0, ...products.filter((p) => p.category.id === id || p.category.parent_id === id).flatMap((p) => p.variants.map((v) => Math.floor(((v.mrp_paise - v.price_paise) * 100) / v.mrp_paise))));
   const soon = (id: string) => { const l = products.filter((p) => p.category.id === id); return l.length > 0 && l.every((p) => p.status === "coming_soon"); };
   const report = reports[0];
-  const org = { "@context": "https://schema.org", "@type": "Organization", name: "MIDNATURE", url: siteUrl(), logo: `${siteUrl()}/logo.png`, ...(settings.instagram_url && { sameAs: [settings.instagram_url] }) };
+  const shop = { "@graph": [
+    { "@type": "Organization", "@id": orgId(), name: "MIDNATURE", url: siteUrl(), logo: { "@type": "ImageObject", url: `${siteUrl()}/logo.png`, width: 600, height: 600 }, image: `${siteUrl()}/logo.png`, description: "MIDNATURE sells raw honey and honey combos online in India.", email: settings.support_email || SUPPORT_EMAIL,
+      contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: settings.support_email || SUPPORT_EMAIL, areaServed: "IN" }, ...(settings.instagram_url && { sameAs: [settings.instagram_url] }) },
+    { "@type": "WebSite", "@id": `${siteUrl()}/#website`, name: "MIDNATURE", url: `${siteUrl()}/`, inLanguage: "en-IN", publisher: { "@id": orgId() } },
+  ] };
   const trust = [
     { icon: Wallet, t: "Safe checkout", d: settings.cod_enabled ? "UPI and cards, and cash on delivery for members" : "UPI, cards and net banking" },
     { icon: PackageSearch, t: "Follow every order", d: "From packing to your door" },
@@ -67,7 +72,7 @@ export default async function Home() {
   ];
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }} />
+      <Ld data={shop} />
       <Hero />
       <LastOrder />
       {offer && <WelcomeOffer o={offer} />}
@@ -94,7 +99,7 @@ export default async function Home() {
         <Drawing name="lotus" className="inset-x-0 bottom-0 h-28 w-full opacity-[0.16] sm:h-52 lg:h-72" />
         <div className="wrap relative">
           <FilterGrid products={honey} ratings={reviews.ratings} filters={categories.filter((c) => c.parent_id === honeyId)} empty="Our first jars are on their way."
-            head={<Head kicker="Shop our harvest" title="The Honey Collection" text="Four honeys, each with a character of its own, from pale and floral to dark and rich." />} />
+            head={<Head kicker="Shop our harvest" title="The Honey Collection" text={<>Four honeys, each with a character of its own, from pale and floral to dark and rich. New to this? <Link href="/honey-guide" className="link">How to choose a honey</Link></>} />} />
           <p className="mt-7 text-center sm:mt-10"><Link href="/shop" className="pill-line">See everything we make<ArrowRight aria-hidden size={17} className="text-gold" /></Link></p>
         </div>
       </section>

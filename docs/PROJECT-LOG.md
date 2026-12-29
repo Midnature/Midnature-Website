@@ -91,6 +91,16 @@ Migration `20261228000100_reviews_and_tests.sql` goes in before the code. To go 
 
 Taken from the approved PDF's own outlines. Green with the gold sun on light backgrounds (`public/logo-color.svg`), all gold on dark ones (`logo-gold.svg`), all green on till receipts and shipping labels. PDFs draw it from `src/lib/logo-paths.ts`; emails load `logo-gold-email.png`. Tab icons are `favicon.*` and `apple-touch-icon.png`; `logo.png` is the one named to search engines. The jar pictures still show the earlier label. To go back: commit `d764bf0`.
 
+## Search (29 December 2026)
+
+- Every public page has its own title, description, canonical address and link preview (`pageMeta` in `src/lib/seo.tsx`). Product titles live in the admin (Products > search title); shelf titles, introductions and buyers' questions are in `src/lib/shop-words.ts`. Keep to its rule: nothing we can't stand behind.
+- Facts for search engines: Organization and WebSite (home), Product with a price for each size and delivery, BreadcrumbList. Recipe facts appear once a recipe has a photo. A product not on sale yet gives none.
+- New page `/honey-guide`. Recipes, honeys, shelves and the guide link to each other.
+- www and .in now lead home with a permanent redirect (301). Accounts, cart and checkout are kept out by "noindex", so robots.txt no longer hides them.
+- `node tools/seo-check.mjs <address>` reads the site as a search engine would; the "Live site" action runs it after each publish.
+
+Migration `20261229000100_search_words.sql`. To go back: commit `0045485`.
+
 ## Tests
 
 Kept in the repository and run by GitHub on every push to `launch` (Actions > Checks): 240 database rules, the backup and restore cycle, types and lint.

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { Crumbs, pageMeta } from "@/lib/seo";
 import { Download } from "lucide-react";
 import Link from "@/components/link";
 import { Page, Title } from "@/components/page";
 import { getLabReports } from "@/lib/catalog";
 import { date } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Lab reports", description: "MIDNATURE lab reports, batch by batch, and how to read them.", alternates: { canonical: "/lab-reports" } };
+export const metadata: Metadata = pageMeta({ title: "Honey Lab Reports & How to Read Them", description: "What honey tests look for, in plain words: C3 and C4 sugars, moisture, HMF, antibiotic residue and pollen. MIDNATURE posts its reports here as they come in.", path: "/lab-reports" });
 
 const GUIDE = [
   ["C3 and C4 sugar tests", "Bees mostly visit C3 plants. Cane and corn are C4 plants, and rice and beet are C3, so two different tests are needed to catch added syrup of either kind."],
@@ -18,7 +19,7 @@ const GUIDE = [
 export default async function LabReports() {
   const reports = await getLabReports();
   return (
-    <Page>
+    <Page><Crumbs trail={[["Lab reports", "/lab-reports"]]} />
       <Title text="Each report covers one batch. Match the batch number on your jar to the one here.">Lab reports</Title>
       {reports.length ? (
         <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">{reports.map((r) => (
