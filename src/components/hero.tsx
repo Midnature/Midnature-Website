@@ -64,7 +64,7 @@ export function Hero() {
         <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 phone:bottom-1">
           {SLIDES.map((x, i) => (
             <button key={x.img} onClick={() => choose(i)} aria-label={`Show banner ${i + 1} of ${SLIDES.length}`} aria-current={i === at ? "true" : undefined} className="group grid h-8 min-w-8 place-items-center">
-              <span className={`block h-2.5 rounded-full border transition-[width,background-color] duration-300 ${i === at ? "w-7 border-gold bg-gold" : `w-2.5 ${s.dark ? "border-white/70 bg-white/50" : "border-brand/50 bg-white/80"} group-hover:bg-gold-light`}`} />
+              <span className={`block h-1.5 rounded-full border transition-[width,background-color] duration-300 ${i === at ? "w-4.5 border-gold bg-gold" : `w-1.5 ${s.dark ? "border-white/70 bg-white/50" : "border-brand/50 bg-white/80"} group-hover:bg-gold-light`}`} />
             </button>
           ))}
         </div>
