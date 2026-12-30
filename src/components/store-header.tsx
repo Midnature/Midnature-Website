@@ -14,13 +14,14 @@ const MORE = [["/shop", "Shop everything"], ["/collections/combos", "Honey Combo
 export function StoreHeader() {
   const count = useCart().items.reduce((n, i) => n + i.quantity, 0);
   const path = usePathname();
-  const [openAt, setOpenAt] = useState<string | null>(null);
-  const open = openAt === path; // moving to another page closes the menu
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(path);
+  if (shown !== path) { setShown(path); setOpen(false); } // another page, by a link or by Back: the menu is closed there
   const at = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-cream/90 backdrop-blur-md">
+    <header onClick={(e) => { if ((e.target as Element).closest("a")) setOpen(false); }} className="sticky top-0 z-40 border-b border-line bg-cream/90 backdrop-blur-md">
       <div className="wrap flex h-18 items-center justify-between gap-2 sm:h-24 sm:gap-4">
-        <button className="-ml-2 p-2 lg:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpenAt(open ? null : path)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">{open ? "Close menu" : "Open menu"}</span></button>
+        <button className="-ml-2 p-2 lg:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{open ? <X aria-hidden /> : <Menu aria-hidden />}<span className="sr-only">{open ? "Close menu" : "Open menu"}</span></button>
         <Link href="/" className="max-lg:absolute max-lg:left-1/2 max-lg:-translate-x-1/2"><Logo className="size-16 sm:size-20" /><span className="sr-only">, home</span></Link>
         <nav aria-label="Main" className="hidden gap-4 text-[0.9rem] whitespace-nowrap lg:flex xl:gap-9 xl:text-base">
           {LINKS.map(([href, name]) => <Link key={href} href={href} aria-current={at(href) ? "page" : undefined} className="relative py-2 font-medium after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current]:after:scale-x-100">{name}</Link>)}
